@@ -1,0 +1,66 @@
+{
+  "cid": "m210",
+  "note": "大顶堆出队这课：建堆塞数、while 里先打 top 再 pop、任务要求的换数、出完看 size 归零、以及把观察到的顺序写成注释，五条覆盖一节课的完整动作。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写两行：建一个大顶堆，把 5、12、3、9、7 五个数按这个顺序 push 进去。",
+      "acceptRegex": ["std::priority_queue\\s*<\\s*int\\s*>\\s+\\w+", "5\\s*,\\s*12\\s*,\\s*3\\s*,\\s*9\\s*,\\s*7"],
+      "sample": "std::priority_queue<int> pq;\nfor (int x : std::vector<int>{5, 12, 3, 9, 7}) pq.push(x);",
+      "why": "进堆的顺序随便写，台口只认大小；这五个数最后出来的顺序是本机实测的 12 9 7 5 3。",
+      "score": 15
+    },
+    {
+      "stem": "写一条出队循环：条件用堆空不空，循环体里先打台口的数，再把它 pop 掉。",
+      "acceptRegex": ["while\\s*\\(\\s*!\\s*\\w+\\s*\\.\\s*empty\\s*\\(\\s*\\)\\s*\\)", "\\.\\s*top\\s*\\(", "\\.\\s*pop\\s*\\("],
+      "sample": "while (!pq.empty()) { std::print(\" {}\", pq.top()); pq.pop(); }",
+      "why": "先打印再 pop 才是当场那位；反过来先拆台再拍照，第一个最大值就白丢了。循环条件问的是还有没有人，不是数到第几个。",
+      "coversTask": 1,
+      "score": 30
+    },
+    {
+      "stem": "任务第 1 条：换一批数，把 64、25、12、22、11 按这个顺序送进另一个堆里，再照样出队。",
+      "acceptRegex": ["64\\s*,\\s*25\\s*,\\s*12\\s*,\\s*22\\s*,\\s*11"],
+      "sample": "for (int x : std::vector<int>{64, 25, 12, 22, 11}) t.push(x);",
+      "why": "本机实测这一批出来是 64 25 22 12 11，注意中间两位换了位次；堆不挑输入是否有序，规矩只有一条。",
+      "coversTask": 1,
+      "score": 25
+    },
+    {
+      "stem": "出队循环之后打印堆里还剩几个人，用来说明它已经被掏空。",
+      "acceptRegex": ["\\.\\s*size\\s*\\(", "std::println"],
+      "sample": "std::println(\"出完之后大小 {}\", pq.size());",
+      "why": "pop 是破坏性的，五个人吐完 size 就是 0；这行是体检，能抓出「循环提前停了、还有漏网的」那种错。",
+      "score": 15
+    },
+    {
+      "stem": "在程序末尾补一行注释，把你实际看到的出队顺序写下来（至少六个字）。",
+      "acceptRegex": ["//[^\\n]{6,}"],
+      "sample": "// 出来是 64 25 22 12 11，从大到小",
+      "why": "这一步只判你有没有留下观察记录；顺序对不对得靠你自己对着终端核，编辑器判不了注释里的内容。",
+      "coversTask": 1,
+      "score": 15,
+      "acceptOn": "buffer"
+    }
+  ],
+  "notes": [
+    "每 pop 一次，末尾那位被搬上台口再往下沉，台口换成的还是剩下这批里最大的，所以出队天然从大到小。",
+    "打印必须写在 pop 前面，先拆台再拍照就会漏掉当场那个最大值。",
+    "循环条件用堆空不空，不要拿 size 当上限：一边 pop 一边判 size，两边对着跑，五个人只会吐出三个。",
+    "出队是破坏性的，堆空了再 top 是未定义行为，想重来只能把数据重新 push 一遍。",
+    "只要前三名就在循环里加个计数器，取够就停，代价只跟取了多少有关，跟一共有多少无关。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <queue>\n#include <vector>\n\nint main() {\n    std::priority_queue<int> pq;\n    for (int x : std::vector<int>{5, 12, 3, 9, 7}) pq.push(x);\n    std::print(\"出队顺序:\");\n    while (!pq.empty()) { std::print(\" {}\", pq.top()); pq.pop(); }\n    std::println(\"\");\n    std::println(\"出完之后大小 {}\", pq.size());\n    std::priority_queue<int> t;\n    for (int x : std::vector<int>{64, 25, 12, 22, 11}) t.push(x);\n    std::print(\"换数之后:\");\n    while (!t.empty()) { std::print(\" {}\", t.top()); t.pop(); }\n    std::println(\"\");\n    // 出来是 64 25 22 12 11，从大到小\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <queue>\n#include <vector>\n\nint main() {\n    std::priority_queue<int> pq;\n    for (int x : std::vector<int>{5, 12, 3, 9, 7}) pq.push(x);\n    std::println(\"堆顶 {}\", pq.top());\n    return 0;\n}\n",
+      "#include <print>\n#include <queue>\n#include <vector>\n\nint main() {\n    std::priority_queue<int> t;\n    for (int x : std::vector<int>{64, 25, 12, 22, 11}) t.push(x);\n    for (int i = 0; i < t.size(); ++i) {\n        std::print(\" {}\", t.top());\n        t.pop();\n    }\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <queue>\n# include <vector>\n\nint main ( )\n{\n  std::priority_queue < int > h ;\n  for ( int v : std::vector < int > { 5 , 12 , 3 , 9 , 7 } ) h . push ( v ) ;\n  std::print ( \"出队顺序:\" ) ;\n  while ( ! h . empty ( ) ) { std::print ( \" {}\" , h . top ( ) ) ; h . pop ( ) ; }\n  std::println ( \"\" ) ;\n  std::println ( \"出完之后大小 {}\" , h . size ( ) ) ;\n  std::priority_queue < int > k ;\n  for ( int v : std::vector < int > { 64 , 25 , 12 , 22 , 11 } ) k . push ( v ) ;\n  std::print ( \"换数之后:\" ) ;\n  while ( ! k . empty ( ) ) { std::print ( \" {}\" , k . top ( ) ) ; k . pop ( ) ; }\n  std::println ( \"\" ) ;\n  // 顺序是 64 25 22 12 11\n  return 0 ;\n}\n"
+    ]
+  }
+}

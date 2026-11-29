@@ -4,7 +4,7 @@
  * 以及分层加载要的两张表 —— boot（点开这门课任何一章都必拉的骨架）与
  * chunks（每一章的正文落在哪个文件，由「后写的顶掉先写的」算出来的赢家）。
  * 正文一块都不在 —— 所以改任何一课的正文，都要重跑生成器，标题、章数与这张映射才会同步。
- * 生成时间：2026-11-12 04:42
+ * 生成时间：2026-11-29 19:57
  */
 window.MIAO_INDEX = {
  "tutorials": [
@@ -2634,11 +2634,11 @@ window.MIAO_INDEX = {
     },
     {
      "id": "m173",
-     "title": "第 173 课 · DFS 剪枝（L5-05 第 6 篇 / 共 6 篇）"
+     "title": "第 173 课 · DFS 剪枝：在八皇后的树枝上提前掉头"
     },
     {
      "id": "m174",
-     "title": "第 174 课 · 动态规划：爬楼梯（L5-06 第 1 篇 / 共 7 篇）"
+     "title": "第 174 课 · 动态规划：爬楼梯，把数路径压成一行加法"
     },
     {
      "id": "m175",
@@ -2690,51 +2690,51 @@ window.MIAO_INDEX = {
     },
     {
      "id": "m187",
-     "title": "第 187 课 · 栈是什么（L6-02 第 1 篇 / 共 7 篇）"
+     "title": "第 187 课 · 栈是什么：食堂摞盘子，最后放的最先拿"
     },
     {
      "id": "m188",
-     "title": "第 188 课 · 栈实战：括号配对检查（L6-02 第 2 篇 / 共 7 篇）"
+     "title": "第 188 课 · 括号配对：开一个栈，左括号进右括号出"
     },
     {
      "id": "m189",
-     "title": "第 189 课 · 队列是什么（L6-02 第 3 篇 / 共 7 篇）"
+     "title": "第 189 课 · 队列是什么：排队买饭，先来的先打菜"
     },
     {
      "id": "m190",
-     "title": "第 190 课 · 循环队列：治好\"假溢出\"（L6-02 第 4 篇 / 共 7 篇）"
+     "title": "第 190 课 · 循环队列：跑道跑到底，从 0 接着来"
     },
     {
      "id": "m191",
-     "title": "第 191 课 · 两个栈倒出一个队列"
+     "title": "第 191 课 · 两个栈倒出一个队列：倒一次水，顺序正好翻回来。"
     },
     {
      "id": "m192",
-     "title": "第 192 课 · 栈算算式：逆波兰表达式（L6-02 第 6 篇 / 共 7 篇）"
+     "title": "第 192 课 · 逆波兰表达式：数字压栈，运算符弹两个"
     },
     {
      "id": "m193",
-     "title": "第 193 课 · 单调栈：下一个更大的数（L6-02 第 7 篇 / 共 7 篇）"
+     "title": "第 193 课 · 单调栈：栈里只留递减，下一个更大的数一次扫完"
     },
     {
      "id": "m194",
-     "title": "第 194 课 · 二叉树是什么（L6-03 第 1 篇 / 共 5 篇）"
+     "title": "第 194 课 · 二叉树是什么：一个节点最多挂两个孩子的树"
     },
     {
      "id": "m195",
-     "title": "第 195 课 · 前中后序遍历：递归点名的三种顺序"
+     "title": "第 195 课 · 前中后序遍历：先根、中根、后根，三条路线看同一棵树。"
     },
     {
      "id": "m196",
-     "title": "第 196 课 · 二叉搜索树：插入（L6-03 第 3 篇 / 共 5 篇）"
+     "title": "第 196 课 · 二叉搜索树插入：左小右大，一路比着往下挂"
     },
     {
      "id": "m197",
-     "title": "第 197 课 · 二叉搜索树：查找（L6-03 第 4 篇 / 共 5 篇）"
+     "title": "第 197 课 · 二叉搜索树查找：每比一次砍掉一半"
     },
     {
      "id": "m198",
-     "title": "第 198 课 · 层序遍历（L6-03 第 5 篇 / 共 5 篇）"
+     "title": "第 198 课 · 层序遍历：用队列一层一层扫过去"
     },
     {
      "id": "m199",
@@ -2742,59 +2742,59 @@ window.MIAO_INDEX = {
     },
     {
      "id": "m200",
-     "title": "第 200 课 · 深度优先搜索 DFS（L6-04 第 2 篇 / 共 5 篇）"
+     "title": "第 200 课 · 深度优先搜索：一条路走到黑，没路了再回头"
     },
     {
      "id": "m201",
-     "title": "第 201 课 · 广度优先搜索 BFS（L6-04 第 3 篇 / 共 5 篇）"
+     "title": "第 201 课 · 广度优先搜索：用队列一圈圈向外扩散"
     },
     {
      "id": "m202",
-     "title": "第 202 课 · BFS 求最短路（L6-04 第 4 篇 / 共 5 篇）"
+     "title": "第 202 课 · BFS 求最短路：第一次淹到谁，谁的步数就定死"
     },
     {
      "id": "m203",
-     "title": "第 203 课 · 拓扑排序（L6-04 第 5 篇 / 共 5 篇）"
+     "title": "第 203 课 · 拓扑排序：先修课表，入度为零的先上"
     },
     {
      "id": "m204",
-     "title": "第 204 课 · 哈希表是什么（L6-05 第 1 篇 / 共 5 篇）"
+     "title": "第 204 课 · 哈希表是什么：算个编号，直接开那一格"
     },
     {
      "id": "m205",
-     "title": "第 205 课 · 冲突怎么办（L6-05 第 2 篇 / 共 5 篇）"
+     "title": "第 205 课 · 冲突怎么办：一格撞了，就挂一串"
     },
     {
      "id": "m206",
-     "title": "第 206 课 · 并查集：找头儿（L6-05 第 3 篇 / 共 5 篇）"
+     "title": "第 206 课 · 并查集找头儿：顺着上级一路问到顶"
     },
     {
      "id": "m207",
-     "title": "第 207 课 · 并查集：合并（L6-05 第 4 篇 / 共 5 篇）"
+     "title": "第 207 课 · 并查集合并：两伙人并成一伙"
     },
     {
      "id": "m208",
-     "title": "第 208 课 · 数朋友圈（L6-05 第 5 篇 / 共 5 篇）"
+     "title": "第 208 课 · 数朋友圈：并查集数出几个独立圈子"
     },
     {
      "id": "m209",
-     "title": "第 209 课 · 堆是什么（L6-06 第 1 篇 / 共 5 篇）"
+     "title": "第 209 课 · 堆是什么：擂台口永远站着最厉害的那个"
     },
     {
      "id": "m210",
-     "title": "第 210 课 · 大顶堆出队（L6-06 第 2 篇 / 共 5 篇）"
+     "title": "第 210 课 · 大顶堆出队：top 加 pop，从大到小往外吐"
     },
     {
      "id": "m211",
-     "title": "第 211 课 · 小顶堆（L6-06 第 3 篇 / 共 5 篇）"
+     "title": "第 211 课 · 小顶堆：把比较方向翻过来，最小的站台口"
     },
     {
      "id": "m212",
-     "title": "第 212 课 · Top-K 问题（L6-06 第 4 篇 / 共 5 篇）"
+     "title": "第 212 课 · Top-K 问题：只要前 K 名，就养一个 K 人的小顶堆"
     },
     {
      "id": "m213",
-     "title": "第 213 课 · 堆排序（L6-06 第 5 篇 / 共 5 篇）"
+     "title": "第 213 课 · 堆排序：把堆顶一个个换到队尾，原地排好"
     }
    ],
    "examIds": [
@@ -2910,34 +2910,6 @@ window.MIAO_INDEX = {
     "assets/data/cppm-data.js"
    ],
    "chunks": {
-    "assets/data/cppm/legacy.js": [
-     "m173",
-     "m174",
-     "m187",
-     "m188",
-     "m189",
-     "m190",
-     "m192",
-     "m193",
-     "m194",
-     "m196",
-     "m197",
-     "m198",
-     "m200",
-     "m201",
-     "m202",
-     "m203",
-     "m204",
-     "m205",
-     "m206",
-     "m207",
-     "m208",
-     "m209",
-     "m210",
-     "m211",
-     "m212",
-     "m213"
-    ],
     "assets/data/cppm/p01.js": [
      "m82"
     ],
@@ -3113,6 +3085,48 @@ window.MIAO_INDEX = {
     ],
     "assets/data/cppm/p36.js": [
      "m199"
+    ],
+    "assets/data/cppm/p37.js": [
+     "m173",
+     "m174"
+    ],
+    "assets/data/cppm/p38.js": [
+     "m187",
+     "m188",
+     "m189",
+     "m190"
+    ],
+    "assets/data/cppm/p39.js": [
+     "m192",
+     "m193",
+     "m194"
+    ],
+    "assets/data/cppm/p40.js": [
+     "m196",
+     "m197",
+     "m198"
+    ],
+    "assets/data/cppm/p41.js": [
+     "m200",
+     "m201",
+     "m202",
+     "m203"
+    ],
+    "assets/data/cppm/p42.js": [
+     "m204",
+     "m205",
+     "m206",
+     "m207"
+    ],
+    "assets/data/cppm/p43.js": [
+     "m208",
+     "m209",
+     "m210",
+     "m211"
+    ],
+    "assets/data/cppm/p44.js": [
+     "m212",
+     "m213"
     ]
    },
    "examFiles": [
@@ -3148,6 +3162,14 @@ window.MIAO_INDEX = {
     "assets/data/cppm-exam/p31.js",
     "assets/data/cppm-exam/p32.js",
     "assets/data/cppm-exam/p36.js",
+    "assets/data/cppm-exam/p37.js",
+    "assets/data/cppm-exam/p38.js",
+    "assets/data/cppm-exam/p39.js",
+    "assets/data/cppm-exam/p40.js",
+    "assets/data/cppm-exam/p41.js",
+    "assets/data/cppm-exam/p42.js",
+    "assets/data/cppm-exam/p43.js",
+    "assets/data/cppm-exam/p44.js",
     "assets/data/cppm-exam-data.js"
    ]
   },
@@ -4934,6 +4956,1461 @@ window.MIAO_INDEX = {
      "tsx10",
      "tsx11",
      "tsx12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "javam",
+   "source": "MIAO_JAVAM",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_JAVAM_ASSEMBLE",
+   "title": "Java 掌握",
+   "intro": "接 Java 入门，把面向对象、集合、泛型、异常、IO、多线程和 Maven 走完；最后一课做一个能运行的命令行图书柜项目。",
+   "cat": "java",
+   "diff": "掌握",
+   "tags": [
+    "Java",
+    "掌握",
+    "面向对象",
+    "工程"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/javam.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "jm01",
+     "title": "第 1 课 · 对象：构造与初始化"
+    },
+    {
+     "id": "jm02",
+     "title": "第 2 课 · 继承：父类与子类"
+    },
+    {
+     "id": "jm03",
+     "title": "第 3 课 · 多态：同一个调用不同实现"
+    },
+    {
+     "id": "jm04",
+     "title": "第 4 课 · 接口：行为的契约"
+    },
+    {
+     "id": "jm05",
+     "title": "第 5 课 · 集合：List"
+    },
+    {
+     "id": "jm06",
+     "title": "第 6 课 · Map：键值映射"
+    },
+    {
+     "id": "jm07",
+     "title": "第 7 课 · 泛型：类型参数"
+    },
+    {
+     "id": "jm08",
+     "title": "第 8 课 · 异常：错误怎么传"
+    },
+    {
+     "id": "jm09",
+     "title": "第 9 课 · IO：字符编码"
+    },
+    {
+     "id": "jm10",
+     "title": "第 10 课 · 线程：并发起步"
+    },
+    {
+     "id": "jm11",
+     "title": "第 11 课 · Maven：依赖与构建"
+    },
+    {
+     "id": "jm12",
+     "title": "第 12 课 · 项目：命令行图书柜"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/javam-data.js"
+   ],
+   "chunks": {
+    "assets/data/javam/p1.js": [
+     "jm01",
+     "jm02",
+     "jm03",
+     "jm04",
+     "jm05",
+     "jm06"
+    ],
+    "assets/data/javam/p2.js": [
+     "jm07",
+     "jm08",
+     "jm09",
+     "jm10",
+     "jm11",
+     "jm12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "javax",
+   "source": "MIAO_JAVAX",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_JAVAX_ASSEMBLE",
+   "title": "Java 精通",
+   "intro": "接 Java 掌握，深入 JVM、并发、Spring Boot、缓存、消息队列与微服务；最后一课讲企业后端、大数据、Android 几条就业路线。",
+   "cat": "java",
+   "diff": "精通",
+   "tags": [
+    "Java",
+    "精通",
+    "JVM",
+    "后端"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/javax.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "jx01",
+     "title": "第 1 课 · JVM 内存：对象放在哪"
+    },
+    {
+     "id": "jx02",
+     "title": "第 2 课 · 垃圾回收：分代与停顿"
+    },
+    {
+     "id": "jx03",
+     "title": "第 3 课 · 并发：线程池的参数"
+    },
+    {
+     "id": "jx04",
+     "title": "第 4 课 · 并发：CAS"
+    },
+    {
+     "id": "jx05",
+     "title": "第 5 课 · Spring Boot：依赖注入"
+    },
+    {
+     "id": "jx06",
+     "title": "第 6 课 · Spring MVC：参数校验"
+    },
+    {
+     "id": "jx07",
+     "title": "第 7 课 · 数据访问：事务"
+    },
+    {
+     "id": "jx08",
+     "title": "第 8 课 · 缓存：一致性"
+    },
+    {
+     "id": "jx09",
+     "title": "第 9 课 · 消息队列：Kafka 消费"
+    },
+    {
+     "id": "jx10",
+     "title": "第 10 课 · 微服务：服务网关"
+    },
+    {
+     "id": "jx11",
+     "title": "第 11 课 · 可观测性：一次请求的链路"
+    },
+    {
+     "id": "jx12",
+     "title": "第 12 课 · 就业方向与后续发展"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/javax-data.js"
+   ],
+   "chunks": {
+    "assets/data/javax/p1.js": [
+     "jx01",
+     "jx02",
+     "jx03",
+     "jx04",
+     "jx05",
+     "jx06"
+    ],
+    "assets/data/javax/p2.js": [
+     "jx07",
+     "jx08",
+     "jx09",
+     "jx10",
+     "jx11",
+     "jx12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "jsm",
+   "source": "MIAO_JSM",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_JSM_ASSEMBLE",
+   "title": "JavaScript 掌握",
+   "intro": "接 JavaScript 入门，把闭包、原型、异步、事件循环、DOM、网络和工程化补全；最后一课做一个能上线的待办应用。",
+   "cat": "js",
+   "diff": "掌握",
+   "tags": [
+    "JavaScript",
+    "掌握",
+    "异步",
+    "前端"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/jsm.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "jsm01",
+     "title": "第 1 课 · 作用域：变量住在哪"
+    },
+    {
+     "id": "jsm02",
+     "title": "第 2 课 · 闭包：函数记住的环境"
+    },
+    {
+     "id": "jsm03",
+     "title": "第 3 课 · 原型：原型委托"
+    },
+    {
+     "id": "jsm04",
+     "title": "第 4 课 · class：原型上的语法糖"
+    },
+    {
+     "id": "jsm05",
+     "title": "第 5 课 · 回调：异步的第一步"
+    },
+    {
+     "id": "jsm06",
+     "title": "第 6 课 · Promise：状态与链式调用"
+    },
+    {
+     "id": "jsm07",
+     "title": "第 7 课 · async/await：把异步写成同步"
+    },
+    {
+     "id": "jsm08",
+     "title": "第 8 课 · 事件循环：微任务"
+    },
+    {
+     "id": "jsm09",
+     "title": "第 9 课 · DOM：事件"
+    },
+    {
+     "id": "jsm10",
+     "title": "第 10 课 · 网络：fetch 缓存"
+    },
+    {
+     "id": "jsm11",
+     "title": "第 11 课 · 工程化：打包"
+    },
+    {
+     "id": "jsm12",
+     "title": "第 12 课 · 项目：一个待办应用"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/jsm-data.js"
+   ],
+   "chunks": {
+    "assets/data/jsm/p1.js": [
+     "jsm01",
+     "jsm02",
+     "jsm03",
+     "jsm04",
+     "jsm05",
+     "jsm06"
+    ],
+    "assets/data/jsm/p2.js": [
+     "jsm07",
+     "jsm08",
+     "jsm09",
+     "jsm10",
+     "jsm11",
+     "jsm12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "jsx",
+   "source": "MIAO_JSX",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_JSX_ASSEMBLE",
+   "title": "JavaScript 精通",
+   "intro": "接 JavaScript 掌握，深入运行时、渲染、Node、全栈与性能；最后一课讲前端、Node 后端、桌面、可视化几条就业路线。",
+   "cat": "js",
+   "diff": "精通",
+   "tags": [
+    "JavaScript",
+    "精通",
+    "全栈",
+    "运行时"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/jsx.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "jsx01",
+     "title": "第 1 课 · 执行上下文：代码怎么跑起来"
+    },
+    {
+     "id": "jsx02",
+     "title": "第 2 课 · 事件循环：一轮里发生了什么"
+    },
+    {
+     "id": "jsx03",
+     "title": "第 3 课 · 模块：ESM"
+    },
+    {
+     "id": "jsx04",
+     "title": "第 4 课 · 渲染：浏览器的一帧"
+    },
+    {
+     "id": "jsx05",
+     "title": "第 5 课 · 性能：重绘"
+    },
+    {
+     "id": "jsx06",
+     "title": "第 6 课 · Node：进程"
+    },
+    {
+     "id": "jsx07",
+     "title": "第 7 课 · Node：HTTP 服务"
+    },
+    {
+     "id": "jsx08",
+     "title": "第 8 课 · 数据库：SQL 事务"
+    },
+    {
+     "id": "jsx09",
+     "title": "第 9 课 · 全栈：前后端联调"
+    },
+    {
+     "id": "jsx10",
+     "title": "第 10 课 · 测试：端到端"
+    },
+    {
+     "id": "jsx11",
+     "title": "第 11 课 · 安全：XSS"
+    },
+    {
+     "id": "jsx12",
+     "title": "第 12 课 · 就业方向与后续发展"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/jsx-data.js"
+   ],
+   "chunks": {
+    "assets/data/jsx/p1.js": [
+     "jsx01",
+     "jsx02",
+     "jsx03",
+     "jsx04",
+     "jsx05",
+     "jsx06"
+    ],
+    "assets/data/jsx/p2.js": [
+     "jsx07",
+     "jsx08",
+     "jsx09",
+     "jsx10",
+     "jsx11",
+     "jsx12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "tsm",
+   "source": "MIAO_TSM",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_TSM_ASSEMBLE",
+   "title": "TypeScript 掌握",
+   "intro": "接 TypeScript 入门，把联合类型、泛型、收窄、工具类型、声明文件和严格模式走完；最后一课写一个类型安全的 API 客户端。",
+   "cat": "ts",
+   "diff": "掌握",
+   "tags": [
+    "TypeScript",
+    "掌握",
+    "类型系统",
+    "工程"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/tsm.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "tsm01",
+     "title": "第 1 课 · 类型注解：给值贴上标签"
+    },
+    {
+     "id": "tsm02",
+     "title": "第 2 课 · 联合类型：一个值几种可能"
+    },
+    {
+     "id": "tsm03",
+     "title": "第 3 课 · 交叉类型：把几份形状叠起来"
+    },
+    {
+     "id": "tsm04",
+     "title": "第 4 课 · 接口：描述对象的形状"
+    },
+    {
+     "id": "tsm05",
+     "title": "第 5 课 · 泛型：类型也当参数"
+    },
+    {
+     "id": "tsm06",
+     "title": "第 6 课 · 类型收窄：让编译器相信你"
+    },
+    {
+     "id": "tsm07",
+     "title": "第 7 课 · 工具类型：从旧类型造新类型"
+    },
+    {
+     "id": "tsm08",
+     "title": "第 8 课 · 声明文件：给第三方库补类型"
+    },
+    {
+     "id": "tsm09",
+     "title": "第 9 课 · 严格模式：把漏洞关掉"
+    },
+    {
+     "id": "tsm10",
+     "title": "第 10 课 · 类：类修饰符"
+    },
+    {
+     "id": "tsm11",
+     "title": "第 11 课 · 构建：tsc"
+    },
+    {
+     "id": "tsm12",
+     "title": "第 12 课 · 项目：类型安全的 API 客户端"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/tsm-data.js"
+   ],
+   "chunks": {
+    "assets/data/tsm/p1.js": [
+     "tsm01",
+     "tsm02",
+     "tsm03",
+     "tsm04",
+     "tsm05",
+     "tsm06"
+    ],
+    "assets/data/tsm/p2.js": [
+     "tsm07",
+     "tsm08",
+     "tsm09",
+     "tsm10",
+     "tsm11",
+     "tsm12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "csharpm",
+   "source": "MIAO_CSHARPM",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_CSHARPM_ASSEMBLE",
+   "title": "C# 掌握",
+   "intro": "接 C# 入门，把泛型、集合、LINQ、委托、异步、文件和 EF Core 走完；最后一课做一个控制台任务清单。",
+   "cat": "c#",
+   "diff": "掌握",
+   "tags": [
+    "C#",
+    "掌握",
+    ".NET",
+    "工程"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/csharpm.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "csm01",
+     "title": "第 1 课 · 类：字段、属性、构造函数"
+    },
+    {
+     "id": "csm02",
+     "title": "第 2 课 · 记录类型：值语义"
+    },
+    {
+     "id": "csm03",
+     "title": "第 3 课 · 继承：父类与子类"
+    },
+    {
+     "id": "csm04",
+     "title": "第 4 课 · 接口：行为的契约"
+    },
+    {
+     "id": "csm05",
+     "title": "第 5 课 · 泛型：容器与约束"
+    },
+    {
+     "id": "csm06",
+     "title": "第 6 课 · LINQ：把查询写成链"
+    },
+    {
+     "id": "csm07",
+     "title": "第 7 课 · 委托：把函数当参数"
+    },
+    {
+     "id": "csm08",
+     "title": "第 8 课 · 事件：发布与订阅"
+    },
+    {
+     "id": "csm09",
+     "title": "第 9 课 · 异步：async 函数"
+    },
+    {
+     "id": "csm10",
+     "title": "第 10 课 · 文件：Stream 读写"
+    },
+    {
+     "id": "csm11",
+     "title": "第 11 课 · EF Core：模型与迁移"
+    },
+    {
+     "id": "csm12",
+     "title": "第 12 课 · 项目：控制台任务清单"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/csharpm-data.js"
+   ],
+   "chunks": {
+    "assets/data/csharpm/p1.js": [
+     "csm01",
+     "csm02",
+     "csm03",
+     "csm04",
+     "csm05",
+     "csm06"
+    ],
+    "assets/data/csharpm/p2.js": [
+     "csm07",
+     "csm08",
+     "csm09",
+     "csm10",
+     "csm11",
+     "csm12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "csharpx",
+   "source": "MIAO_CSHARPX",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_CSHARPX_ASSEMBLE",
+   "title": "C# 精通",
+   "intro": "接 C# 掌握，深入 .NET 运行时、GC、ASP.NET Core、EF Core、Unity 与桌面；最后一课讲 .NET 后端、游戏、工业上位机几条就业路线。",
+   "cat": "c#",
+   "diff": "精通",
+   "tags": [
+    "C#",
+    "精通",
+    ".NET",
+    "后端"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/csharpx.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "csx01",
+     "title": "第 1 课 · .NET 运行时：程序集怎么加载"
+    },
+    {
+     "id": "csx02",
+     "title": "第 2 课 · GC：对象什么时候被收走"
+    },
+    {
+     "id": "csx03",
+     "title": "第 3 课 · 并发：Task 调度"
+    },
+    {
+     "id": "csx04",
+     "title": "第 4 课 · ASP.NET Core：中间件管线"
+    },
+    {
+     "id": "csx05",
+     "title": "第 5 课 · 依赖注入：对象生命周期"
+    },
+    {
+     "id": "csx06",
+     "title": "第 6 课 · EF Core：查询"
+    },
+    {
+     "id": "csx07",
+     "title": "第 7 课 · 认证：JWT"
+    },
+    {
+     "id": "csx08",
+     "title": "第 8 课 · 缓存：Redis 缓存"
+    },
+    {
+     "id": "csx09",
+     "title": "第 9 课 · 后台任务：队列"
+    },
+    {
+     "id": "csx10",
+     "title": "第 10 课 · Unity：脚本生命周期"
+    },
+    {
+     "id": "csx11",
+     "title": "第 11 课 · 桌面：WPF 数据绑定"
+    },
+    {
+     "id": "csx12",
+     "title": "第 12 课 · 就业方向与后续发展"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/csharpx-data.js"
+   ],
+   "chunks": {
+    "assets/data/csharpx/p1.js": [
+     "csx01",
+     "csx02",
+     "csx03",
+     "csx04",
+     "csx05",
+     "csx06"
+    ],
+    "assets/data/csharpx/p2.js": [
+     "csx07",
+     "csx08",
+     "csx09",
+     "csx10",
+     "csx11",
+     "csx12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "rustm",
+   "source": "MIAO_RUSTM",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_RUSTM_ASSEMBLE",
+   "title": "Rust 掌握",
+   "intro": "接 Rust 入门，把所有权、生命周期、trait、错误处理、智能指针、并发和 Cargo 走完；最后一课写一个命令行工具。",
+   "cat": "Rust",
+   "diff": "掌握",
+   "tags": [
+    "Rust",
+    "掌握",
+    "所有权",
+    "工程"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/rustm.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "rum01",
+     "title": "第 1 课 · 所有权：值的移动"
+    },
+    {
+     "id": "rum02",
+     "title": "第 2 课 · 借用：借用规则"
+    },
+    {
+     "id": "rum03",
+     "title": "第 3 课 · 生命周期：引用能活多久"
+    },
+    {
+     "id": "rum04",
+     "title": "第 4 课 · 结构体：把数据装起来"
+    },
+    {
+     "id": "rum05",
+     "title": "第 5 课 · 枚举：几种可能的状态"
+    },
+    {
+     "id": "rum06",
+     "title": "第 6 课 · trait：共享行为的契约"
+    },
+    {
+     "id": "rum07",
+     "title": "第 7 课 · 泛型：一套代码多种类型"
+    },
+    {
+     "id": "rum08",
+     "title": "第 8 课 · 错误：Result 错误"
+    },
+    {
+     "id": "rum09",
+     "title": "第 9 课 · 集合：HashMap"
+    },
+    {
+     "id": "rum10",
+     "title": "第 10 课 · 智能指针：Box"
+    },
+    {
+     "id": "rum11",
+     "title": "第 11 课 · Cargo：Cargo 测试"
+    },
+    {
+     "id": "rum12",
+     "title": "第 12 课 · 项目：命令行工具"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/rustm-data.js"
+   ],
+   "chunks": {
+    "assets/data/rustm/p1.js": [
+     "rum01",
+     "rum02",
+     "rum03",
+     "rum04",
+     "rum05",
+     "rum06"
+    ],
+    "assets/data/rustm/p2.js": [
+     "rum07",
+     "rum08",
+     "rum09",
+     "rum10",
+     "rum11",
+     "rum12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "rustx",
+   "source": "MIAO_RUSTX",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_RUSTX_ASSEMBLE",
+   "title": "Rust 精通",
+   "intro": "接 Rust 掌握，深入 trait 对象、async、网络服务、宏、FFI 与性能；最后一课讲系统、网络、WebAssembly、嵌入式几条就业路线。",
+   "cat": "Rust",
+   "diff": "精通",
+   "tags": [
+    "Rust",
+    "精通",
+    "系统编程",
+    "网络"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/rustx.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "rux01",
+     "title": "第 1 课 · 借用进阶：借用拆分"
+    },
+    {
+     "id": "rux02",
+     "title": "第 2 课 · trait 对象：运行时多态"
+    },
+    {
+     "id": "rux03",
+     "title": "第 3 课 · 并发：channel 通信"
+    },
+    {
+     "id": "rux04",
+     "title": "第 4 课 · 并发：Send 约束"
+    },
+    {
+     "id": "rux05",
+     "title": "第 5 课 · async：Future 运行时"
+    },
+    {
+     "id": "rux06",
+     "title": "第 6 课 · 网络：TCP 服务"
+    },
+    {
+     "id": "rux07",
+     "title": "第 7 课 · HTTP：HTTP 路由"
+    },
+    {
+     "id": "rux08",
+     "title": "第 8 课 · 宏：生成重复代码"
+    },
+    {
+     "id": "rux09",
+     "title": "第 9 课 · FFI：C FFI"
+    },
+    {
+     "id": "rux10",
+     "title": "第 10 课 · 性能：基准测试"
+    },
+    {
+     "id": "rux11",
+     "title": "第 11 课 · 发布：交叉编译"
+    },
+    {
+     "id": "rux12",
+     "title": "第 12 课 · 就业方向与后续发展"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/rustx-data.js"
+   ],
+   "chunks": {
+    "assets/data/rustx/p1.js": [
+     "rux01",
+     "rux02",
+     "rux03",
+     "rux04",
+     "rux05",
+     "rux06"
+    ],
+    "assets/data/rustx/p2.js": [
+     "rux07",
+     "rux08",
+     "rux09",
+     "rux10",
+     "rux11",
+     "rux12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "gom",
+   "source": "MIAO_GOM",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_GOM_ASSEMBLE",
+   "title": "Go 掌握",
+   "intro": "接 Go 入门，把结构体、接口、错误、切片、goroutine、channel、context 和 HTTP 走完；最后一课写一个短链服务。",
+   "cat": "Go",
+   "diff": "掌握",
+   "tags": [
+    "Go",
+    "掌握",
+    "并发",
+    "服务"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/gom.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "gom01",
+     "title": "第 1 课 · 结构体：把字段装起来"
+    },
+    {
+     "id": "gom02",
+     "title": "第 2 课 · 方法：给类型加行为"
+    },
+    {
+     "id": "gom03",
+     "title": "第 3 课 · 接口：隐式实现的契约"
+    },
+    {
+     "id": "gom04",
+     "title": "第 4 课 · 错误：error 包装"
+    },
+    {
+     "id": "gom05",
+     "title": "第 5 课 · 切片：切片容量"
+    },
+    {
+     "id": "gom06",
+     "title": "第 6 课 · map：map 代价"
+    },
+    {
+     "id": "gom07",
+     "title": "第 7 课 · goroutine：并发任务"
+    },
+    {
+     "id": "gom08",
+     "title": "第 8 课 · channel：任务之间传值"
+    },
+    {
+     "id": "gom09",
+     "title": "第 9 课 · context：context 取消"
+    },
+    {
+     "id": "gom10",
+     "title": "第 10 课 · 泛型：类型参数"
+    },
+    {
+     "id": "gom11",
+     "title": "第 11 课 · HTTP：HTTP 中间件"
+    },
+    {
+     "id": "gom12",
+     "title": "第 12 课 · 项目：短链服务"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/gom-data.js"
+   ],
+   "chunks": {
+    "assets/data/gom/p1.js": [
+     "gom01",
+     "gom02",
+     "gom03",
+     "gom04",
+     "gom05",
+     "gom06"
+    ],
+    "assets/data/gom/p2.js": [
+     "gom07",
+     "gom08",
+     "gom09",
+     "gom10",
+     "gom11",
+     "gom12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "gox",
+   "source": "MIAO_GOX",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_GOX_ASSEMBLE",
+   "title": "Go 精通",
+   "intro": "接 Go 掌握，深入调度器、并发模式、gRPC、微服务与云原生；最后一课讲后端、DevOps、网关、区块链几条就业路线。",
+   "cat": "Go",
+   "diff": "精通",
+   "tags": [
+    "Go",
+    "精通",
+    "云原生",
+    "高并发"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/gox.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "gox01",
+     "title": "第 1 课 · 调度器：goroutine 怎么跑"
+    },
+    {
+     "id": "gox02",
+     "title": "第 2 课 · 并发模式：工作池"
+    },
+    {
+     "id": "gox03",
+     "title": "第 3 课 · 并发模式：扇出"
+    },
+    {
+     "id": "gox04",
+     "title": "第 4 课 · 内存：逃逸分析"
+    },
+    {
+     "id": "gox05",
+     "title": "第 5 课 · 网络：TCP 超时"
+    },
+    {
+     "id": "gox06",
+     "title": "第 6 课 · gRPC：gRPC 流"
+    },
+    {
+     "id": "gox07",
+     "title": "第 7 课 · 微服务：服务注册"
+    },
+    {
+     "id": "gox08",
+     "title": "第 8 课 · 可观测性：指标"
+    },
+    {
+     "id": "gox09",
+     "title": "第 9 课 · 测试：竞态检测"
+    },
+    {
+     "id": "gox10",
+     "title": "第 10 课 · 容器部署"
+    },
+    {
+     "id": "gox11",
+     "title": "第 11 课 · 项目：高并发网关"
+    },
+    {
+     "id": "gox12",
+     "title": "第 12 课 · 就业方向与后续发展"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/gox-data.js"
+   ],
+   "chunks": {
+    "assets/data/gox/p1.js": [
+     "gox01",
+     "gox02",
+     "gox03",
+     "gox04",
+     "gox05",
+     "gox06"
+    ],
+    "assets/data/gox/p2.js": [
+     "gox07",
+     "gox08",
+     "gox09",
+     "gox10",
+     "gox11",
+     "gox12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "asmm",
+   "source": "MIAO_ASMM",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_ASMM_ASSEMBLE",
+   "title": "汇编掌握",
+   "intro": "接汇编入门，把寻址、位运算、调用约定、栈帧、系统调用、链接与反汇编走完；最后一课写一个汇编命令行工具。",
+   "cat": "汇编",
+   "diff": "掌握",
+   "tags": [
+    "汇编",
+    "掌握",
+    "x86-64",
+    "底层"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/asmm.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "amm01",
+     "title": "第 1 课 · 寄存器：CPU 的临时抽屉"
+    },
+    {
+     "id": "amm02",
+     "title": "第 2 课 · 寻址：操作数从哪里来"
+    },
+    {
+     "id": "amm03",
+     "title": "第 3 课 · 算术：加法进位"
+    },
+    {
+     "id": "amm04",
+     "title": "第 4 课 · 位运算：位掩码"
+    },
+    {
+     "id": "amm05",
+     "title": "第 5 课 · 跳转：cmp 之后的去向"
+    },
+    {
+     "id": "amm06",
+     "title": "第 6 课 · 循环：循环计数"
+    },
+    {
+     "id": "amm07",
+     "title": "第 7 课 · 栈：栈操作"
+    },
+    {
+     "id": "amm08",
+     "title": "第 8 课 · 函数：函数调用"
+    },
+    {
+     "id": "amm09",
+     "title": "第 9 课 · 调用约定：参数放在哪"
+    },
+    {
+     "id": "amm10",
+     "title": "第 10 课 · 系统调用：用户态进内核"
+    },
+    {
+     "id": "amm11",
+     "title": "第 11 课 · 链接：目标文件怎么拼起来"
+    },
+    {
+     "id": "amm12",
+     "title": "第 12 课 · 项目：汇编命令行工具"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/asmm-data.js"
+   ],
+   "chunks": {
+    "assets/data/asmm/p1.js": [
+     "amm01",
+     "amm02",
+     "amm03",
+     "amm04",
+     "amm05",
+     "amm06"
+    ],
+    "assets/data/asmm/p2.js": [
+     "amm07",
+     "amm08",
+     "amm09",
+     "amm10",
+     "amm11",
+     "amm12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "asmx",
+   "source": "MIAO_ASMX",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_ASMX_ASSEMBLE",
+   "title": "汇编精通",
+   "intro": "接汇编掌握，深入 SIMD、缓存、性能剖析、逆向与安全；最后一课讲逆向、性能工程、嵌入式底层、编译器几条就业路线。",
+   "cat": "汇编",
+   "diff": "精通",
+   "tags": [
+    "汇编",
+    "精通",
+    "SIMD",
+    "逆向"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/asmx.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "amx01",
+     "title": "第 1 课 · ABI：函数调用的硬规则"
+    },
+    {
+     "id": "amx02",
+     "title": "第 2 课 · 栈帧：局部变量怎么摆"
+    },
+    {
+     "id": "amx03",
+     "title": "第 3 课 · SIMD：一条指令算多个数"
+    },
+    {
+     "id": "amx04",
+     "title": "第 4 课 · 缓存：缓存命中"
+    },
+    {
+     "id": "amx05",
+     "title": "第 5 课 · 流水线：分支预测的代价"
+    },
+    {
+     "id": "amx06",
+     "title": "第 6 课 · 性能：手写热点的步骤"
+    },
+    {
+     "id": "amx07",
+     "title": "第 7 课 · 内联汇编：编译器配合"
+    },
+    {
+     "id": "amx08",
+     "title": "第 8 课 · 反汇编：从机器码读回逻辑"
+    },
+    {
+     "id": "amx09",
+     "title": "第 9 课 · 逆向：识别数据结构"
+    },
+    {
+     "id": "amx10",
+     "title": "第 10 课 · 逆向：定位关键判断"
+    },
+    {
+     "id": "amx11",
+     "title": "第 11 课 · 安全：栈溢出缓解"
+    },
+    {
+     "id": "amx12",
+     "title": "第 12 课 · 就业方向与后续发展"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/asmx-data.js"
+   ],
+   "chunks": {
+    "assets/data/asmx/p1.js": [
+     "amx01",
+     "amx02",
+     "amx03",
+     "amx04",
+     "amx05",
+     "amx06"
+    ],
+    "assets/data/asmx/p2.js": [
+     "amx07",
+     "amx08",
+     "amx09",
+     "amx10",
+     "amx11",
+     "amx12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "cx",
+   "source": "MIAO_CX",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_CX_ASSEMBLE",
+   "title": "C 精通",
+   "intro": "接 C 掌握，把内存布局、系统调用、进程线程、网络、构建与调试走完；最后一课讲操作系统、嵌入式、协议栈、安全几条就业路线。",
+   "cat": "c",
+   "diff": "精通",
+   "tags": [
+    "C",
+    "精通",
+    "系统编程",
+    "底层"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/cx.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "cex01",
+     "title": "第 1 课 · 内存布局：地址空间"
+    },
+    {
+     "id": "cex02",
+     "title": "第 2 课 · 分配器：malloc 做了什么"
+    },
+    {
+     "id": "cex03",
+     "title": "第 3 课 · 系统调用：文件描述符"
+    },
+    {
+     "id": "cex04",
+     "title": "第 4 课 · 进程：进程创建"
+    },
+    {
+     "id": "cex05",
+     "title": "第 5 课 · 信号：异步事件"
+    },
+    {
+     "id": "cex06",
+     "title": "第 6 课 · 线程：pthread 锁"
+    },
+    {
+     "id": "cex07",
+     "title": "第 7 课 · 网络：epoll 网络"
+    },
+    {
+     "id": "cex08",
+     "title": "第 8 课 · 构建：Makefile 链接"
+    },
+    {
+     "id": "cex09",
+     "title": "第 9 课 · 调试：gdb 调试"
+    },
+    {
+     "id": "cex10",
+     "title": "第 10 课 · 项目：一个简易 shell"
+    },
+    {
+     "id": "cex11",
+     "title": "第 11 课 · 安全：整数溢出"
+    },
+    {
+     "id": "cex12",
+     "title": "第 12 课 · 就业方向与后续发展"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/cx-data.js"
+   ],
+   "chunks": {
+    "assets/data/cx/p1.js": [
+     "cex01",
+     "cex02",
+     "cex03",
+     "cex04",
+     "cex05",
+     "cex06"
+    ],
+    "assets/data/cx/p2.js": [
+     "cex07",
+     "cex08",
+     "cex09",
+     "cex10",
+     "cex11",
+     "cex12"
+    ]
+   },
+   "examFiles": []
+  },
+  {
+   "id": "cppx",
+   "source": "MIAO_CPPX",
+   "engine": "",
+   "mount": "",
+   "assemble": "MIAO_CPPX_ASSEMBLE",
+   "title": "C++ 精通",
+   "intro": "接 C++ 掌握，把对象模型、移动语义、模板、并发、网络、性能与工程化走完；最后一课讲游戏引擎、音视频、量化、基础软件几条就业路线。",
+   "cat": "C++",
+   "diff": "精通",
+   "tags": [
+    "C++",
+    "精通",
+    "高性能",
+    "系统"
+   ],
+   "author": "喵站官方",
+   "cover": "/assets/img/covers/cppx.svg",
+   "thumb": "",
+   "hero": "",
+   "updated": "2026-11-11",
+   "chaps": 12,
+   "chapters": [
+    {
+     "id": "cpx01",
+     "title": "第 1 课 · 对象模型：构造与析构的顺序"
+    },
+    {
+     "id": "cpx02",
+     "title": "第 2 课 · 移动语义：右值与转移"
+    },
+    {
+     "id": "cpx03",
+     "title": "第 3 课 · 模板：编译期计算"
+    },
+    {
+     "id": "cpx04",
+     "title": "第 4 课 · STL：容器选择的代价"
+    },
+    {
+     "id": "cpx05",
+     "title": "第 5 课 · 并发：内存序"
+    },
+    {
+     "id": "cpx06",
+     "title": "第 6 课 · 网络：epoll 事件循环"
+    },
+    {
+     "id": "cpx07",
+     "title": "第 7 课 · 性能：内存分配"
+    },
+    {
+     "id": "cpx08",
+     "title": "第 8 课 · 构建：CMake"
+    },
+    {
+     "id": "cpx09",
+     "title": "第 9 课 · 调试：sanitizer"
+    },
+    {
+     "id": "cpx10",
+     "title": "第 10 课 · 项目：一个 epoll 服务器"
+    },
+    {
+     "id": "cpx11",
+     "title": "第 11 课 · 工程化：发布"
+    },
+    {
+     "id": "cpx12",
+     "title": "第 12 课 · 就业方向与后续发展"
+    }
+   ],
+   "examIds": [],
+   "keywords": [],
+   "boot": [
+    "assets/data/cppx-data.js"
+   ],
+   "chunks": {
+    "assets/data/cppx/p1.js": [
+     "cpx01",
+     "cpx02",
+     "cpx03",
+     "cpx04",
+     "cpx05",
+     "cpx06"
+    ],
+    "assets/data/cppx/p2.js": [
+     "cpx07",
+     "cpx08",
+     "cpx09",
+     "cpx10",
+     "cpx11",
+     "cpx12"
     ]
    },
    "examFiles": []

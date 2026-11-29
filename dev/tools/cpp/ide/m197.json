@@ -1,0 +1,82 @@
+{
+  "cid": "m197",
+  "title": "第 197 课考试 · 二叉搜索树查找",
+  "task": "任务题目：在一棵存着 50、30、70、20、40、60 的搜索树上找 40，沿着比较一路往下走，最后说出查找 40 走过了哪几个节点。",
+  "hint": "卡住了先回看正文「演示 1」和「演示 2」：循环怎么判空、相等怎么提前停、走不通时返回什么，两段演示都把整条路线打出来了。",
+  "note": "这一课的任务是「说出走过了哪几个节点」，所以前四条判查找函数的骨架（循环、相等即停、小左大右、走空返回 false），第五条用注释收口，让读者把 50、30、40 这条路线亲口写下来。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一个查找函数，用一个循环从根往下走，循环的条件是当前指针非空。",
+      "acceptRegex": [
+        "\\bwhile\\s*\\(\\s*\\w+\\s*\\)",
+        "\\b(bool|int|Node\\s*\\*)\\s+\\w+\\s*\\("
+      ],
+      "sample": "bool findPath(Node* p, int x, std::vector<int>& path) {\n    while (p) {\n        path.push_back(p->val);\n    }\n    return false;\n}",
+      "why": "查找就是一路往下，指针空了才停；循环条件写 p 非空，走到空位时循环自己会结束。",
+      "coversTask": 1,
+      "score": 15
+    },
+    {
+      "stem": "每踩到一个节点先比一次：值相等就立刻返回 true，别再多走一步。",
+      "acceptRegex": [
+        "(->\\s*val\\s*==\\s*\\w+|\\w+\\s*==\\s*\\w+\\s*->\\s*val)",
+        "\\breturn\\s+true\\s*;"
+      ],
+      "sample": "if (p->val == x) return true;",
+      "why": "相等是三种结局里最好的那种，命中就收工；继续往下走反而会把已经找到的答案走丢。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "不相等时按大小拐弯：目标比当前值小就走 left，比当前值大就走 right。",
+      "acceptRegex": [
+        "<\\s*\\w+\\s*->\\s*val\\s*\\?[^;]*->\\s*left[^;]*->\\s*right"
+      ],
+      "sample": "p = x < p->val ? p->left : p->right;",
+      "why": "左子树全比当前值小、右子树全比它大，所以一次比较就能决定往哪边拐，另一边整棵不用看。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "循环走完还没相等，说明树里没有这个数，函数收尾返回 false。",
+      "acceptRegex": [
+        "\\breturn\\s+false\\s*;"
+      ],
+      "sample": "return false;",
+      "why": "走到空指针就是查找的终点信号，这时返回 false，表示整棵树里确实没有目标。",
+      "coversTask": 1,
+      "score": 15
+    },
+    {
+      "stem": "用一行注释把查找 40 走过的节点按顺序写下来，三个数依次是 50、30、40。",
+      "acceptRegex": [
+        "//[^\\n]*50[^\\n]*30[^\\n]*40"
+      ],
+      "sample": "// 查找 40 走过 50、30、40",
+      "why": "40 比 50 小往左到 30，比 30 大往右到 40，第三步相等；这条路一共比了三次。",
+      "coversTask": 1,
+      "score": 30,
+      "acceptOn": "buffer"
+    }
+  ],
+  "notes": [
+    "二叉搜索树的左子树全比根小、右子树全比根大。",
+    "查找从根开始比，小往左、大往右，相等就命中。",
+    "每拐一次弯，另一边整棵子树都可以不看。",
+    "走到空指针说明树里没有这个数，返回 false。",
+    "升序插入会把树插成一条链，查找退化成逐个扫描。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\nstruct Node {\n    int val;\n    Node* left = nullptr;\n    Node* right = nullptr;\n};\nNode* insert(Node* p, int x) {\n    if (!p) return new Node{x};\n    if (x < p->val) p->left = insert(p->left, x);\n    else if (x > p->val) p->right = insert(p->right, x);\n    return p;\n}\nbool findPath(Node* p, int x, std::vector<int>& path) {\n    while (p) {\n        path.push_back(p->val);\n        if (p->val == x) return true;\n        p = x < p->val ? p->left : p->right;\n    }\n    return false;\n}\nint main() {\n    Node* root = nullptr;\n    for (int x : {50, 30, 70, 20, 40, 60}) root = insert(root, x);\n    std::vector<int> path;\n    bool ok = findPath(root, 40, path);\n    std::print(\"{}: \", ok);\n    for (int v : path) std::print(\"{} \", v);\n    std::println(\"\");\n    // 查找 40 走过 50、30、40\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\nstruct Node {\n    int val;\n    Node* left = nullptr;\n    Node* right = nullptr;\n};\nbool lookup(Node* root, int key) {\n    Node* cur = root;\n    while (cur) {\n        if (cur->val == key) return true;\n        cur = cur->right;\n    }\n}\nint main() {\n    Node n50{50}, n30{30}, n40{40};\n    n50.left = &n30;\n    n30.right = &n40;\n    std::println(\"{}\", lookup(&n50, 40));\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <vector>\n\nstruct  Node\n{\n  int  val ;\n  Node * left = nullptr ;\n  Node * right = nullptr ;\n} ;\n\nNode * insert ( Node * cur , int key )\n{\n  if ( ! cur ) return new Node { key } ;\n  if ( key < cur -> val ) cur -> left = insert ( cur -> left , key ) ;\n  else if ( key > cur -> val ) cur -> right = insert ( cur -> right , key ) ;\n  return cur ;\n}\n\nbool lookup ( Node * start , int key , std::vector < int > & path )\n{\n  Node * cur = start ;\n  while ( cur )\n  {\n    path . push_back ( cur -> val ) ;\n    if ( key == cur -> val ) return true ;\n    cur = key < cur -> val ? cur -> left : cur -> right ;\n  }\n  return false ;\n}\n\nint main ( )\n{\n  Node * root = nullptr ;\n  root = insert ( root , 50 ) ;\n  root = insert ( root , 30 ) ;\n  root = insert ( root , 70 ) ;\n  root = insert ( root , 20 ) ;\n  root = insert ( root , 40 ) ;\n  root = insert ( root , 60 ) ;\n  std::vector < int > path ;\n  bool ok = lookup ( root , 40 , path ) ;\n  std::println ( \"{} {}\" , ok , path . size ( ) ) ;\n  // 查找 40 依次走过 50 30 40\n  return 0 ;\n}\n"
+    ]
+  }
+}

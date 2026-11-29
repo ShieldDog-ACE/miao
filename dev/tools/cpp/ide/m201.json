@@ -1,0 +1,63 @@
+{
+  "cid": "m201",
+  "note": "BFS 这课：链表、队列起手、队头出队、邻居入队即盖章，任务要求与上一课 DFS 的输出对比收进 buffer 注释。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行：照旧开出一张 4 个点的邻接表，每个点先挂一张空名单。",
+      "acceptRegex": ["std::vector\\s*<\\s*std::vector\\s*<\\s*int\\s*>\\s*>\\s+\\w+"],
+      "sample": "std::vector<std::vector<int>> adj = {{1,2},{0,3},{0},{1}};",
+      "why": "外层 4 个格子就是 4 个点，内层名单装的是邻居编号，和上一课完全一样。",
+      "score": 10
+    },
+    {
+      "stem": "起手两行：开一个装 int 的队列，把 0 号点先盖章再入队。",
+      "acceptRegex": ["std::queue\\s*<\\s*int\\s*>\\s+\\w+", "\\.push\\s*\\(\\s*0\\s*\\)", "\\w+\\[\\s*0\\s*\\]\\s*=\\s*true"],
+      "sample": "std::queue<int> q;\nq.push(0);\nvis[0] = true;",
+      "why": "起点必须先盖章再入队，顺序反了它会被邻居当成没来过，又排一次。",
+      "score": 15
+    },
+    {
+      "stem": "主循环：只要队列不空，就取队头、弹队头、把编号打印出来。",
+      "acceptRegex": ["while\\s*\\(\\s*!\\s*\\w+\\.empty\\s*\\(\\s*\\)", "\\.front\\s*\\(\\s*\\)", "\\.pop\\s*\\(\\s*\\)", "std::print"],
+      "sample": "while (!q.empty()) {\n    int u = q.front(); q.pop();\n    std::print(\"{} \", u);\n}",
+      "why": "队列不空就还有活干；front 只看，pop 才拿掉，两行要成对出现。",
+      "score": 15
+    },
+    {
+      "stem": "把新邻居排进队列：没盖过章的邻居，先盖章再 push，保证每个点只进队一次。",
+      "acceptRegex": ["if\\s*\\(\\s*!\\s*\\w+\\[\\w+\\]\\s*\\)", "\\w+\\[\\w+\\]\\s*=\\s*true", "\\.push\\s*\\(\\s*\\w+\\s*\\)"],
+      "sample": "for (int v : adj[u]) if (!vis[v]) { vis[v] = true; q.push(v); }",
+      "why": "盖章跟着入队走，同一个点就不会被两个邻居各排一次；等出队再盖已经晚了。",
+      "score": 10
+    },
+    {
+      "stem": "任务第 1 条：写一行注释，对比上一课 DFS 和这一课 BFS 在同一张图上的输出顺序，并说出差别。注释里要出现 DFS 和 BFS 两个名字。",
+      "acceptRegex": ["//[^\\n]{4,}", "DFS", "BFS"],
+      "sample": "// 上一课 DFS 打出 0 1 3 2，这一课 BFS 打出 0 1 2 3，一个钻到底，一个按圈走",
+      "why": "DFS 一头扎进 1 就顺手带走 3，BFS 要等第一圈 1、2 都出完才轮到 3；本机两份程序实测就是这两个序。",
+      "coversTask": 1,
+      "score": 50,
+      "acceptOn": "buffer"
+    }
+  ],
+  "notes": [
+    "队列是先来的先出，和排队买饭一个道理；栈是后进先出，两者换一下走法就全变。",
+    "q.front() 只读队头，q.pop() 才把它拿掉，两个动作要成对写。",
+    "起点入队之前先盖章，不然邻居会把它当成没来过又排一次。",
+    "范围 for 走 adj[u] 时，v 就是 u 的一个邻居编号。",
+    "std::queue 在 queue 头文件里，用了它就别忘了 include。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\n#include <queue>\n\nint main() {\n    std::vector<std::vector<int>> adj = {{1,2},{0,3},{0},{1}};\n    std::vector<bool> vis(4, false);\n    std::queue<int> q;\n    q.push(0);\n    vis[0] = true;\n    while (!q.empty()) {\n        int u = q.front(); q.pop();\n        std::print(\"{} \", u);\n        for (int v : adj[u]) if (!vis[v]) { vis[v] = true; q.push(v); }\n    }\n    std::println(\"\");\n    // 上一课 DFS 打出 0 1 3 2，这一课 BFS 打出 0 1 2 3，一个钻到底，一个按圈走\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <vector>\n#include <queue>\n\nint main() {\n    std::vector<std::vector<int>> adj = {{1,2},{0,3},{0},{1}};\n    std::vector<bool> vis(4, false);\n    std::queue<int> q;\n    q.push(0);\n    vis[0] = true;\n    while (!q.empty()) {\n        int u = q.front(); q.pop();\n        std::print(\"{} \", u);\n        for (int v : adj[u]) if (!vis[v]) { vis[v] = true; q.push(v); }\n    }\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <vector>\n# include <queue>\n\nint main ()\n{\n  std::vector<std::vector<int>> g = {{1, 2}, {0, 3}, {0}, {1}};\n  std::vector<bool> seen (4, false);\n  std::queue<int> line;\n  line.push (0);\n  seen[0] = true;\n  while (!line.empty ())\n  {\n    int u = line.front (); line.pop ();\n    std::print (\"{} \", u);\n    for (int v : g[u]) if (!seen[v]) { seen[v] = true; line.push (v); }\n  }\n  std::println (\"\");\n  // 上一课 DFS 打出 0 1 3 2，这一课 BFS 打出 0 1 2 3，一个钻到底，一个按圈走\n  return 0;\n}\n"
+    ]
+  }
+}

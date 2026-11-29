@@ -204,6 +204,98 @@ window.MIAO_SITE = {
       files: [{ glob: "assets/data/tsx/p*.js" }, "assets/data/tsx-data.js"],
       examFiles: []
     },
+    /* 2026-11-11 进阶课第二批补齐：15 门「掌握 / 精通」正文落盘后逐门登记。
+       仍不排考（engine 留空、examFiles 空）；每门两片正文，装配函数由 *-data.js 提供。 */
+    {
+      id: "javam", source: "MIAO_JAVAM", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/javam-data.js"], assemble: "MIAO_JAVAM_ASSEMBLE",
+      files: [{ glob: "assets/data/javam/p*.js" }, "assets/data/javam-data.js"],
+      examFiles: []
+    },
+    {
+      id: "javax", source: "MIAO_JAVAX", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/javax-data.js"], assemble: "MIAO_JAVAX_ASSEMBLE",
+      files: [{ glob: "assets/data/javax/p*.js" }, "assets/data/javax-data.js"],
+      examFiles: []
+    },
+    {
+      id: "jsm", source: "MIAO_JSM", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/jsm-data.js"], assemble: "MIAO_JSM_ASSEMBLE",
+      files: [{ glob: "assets/data/jsm/p*.js" }, "assets/data/jsm-data.js"],
+      examFiles: []
+    },
+    {
+      id: "jsx", source: "MIAO_JSX", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/jsx-data.js"], assemble: "MIAO_JSX_ASSEMBLE",
+      files: [{ glob: "assets/data/jsx/p*.js" }, "assets/data/jsx-data.js"],
+      examFiles: []
+    },
+    {
+      id: "tsm", source: "MIAO_TSM", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/tsm-data.js"], assemble: "MIAO_TSM_ASSEMBLE",
+      files: [{ glob: "assets/data/tsm/p*.js" }, "assets/data/tsm-data.js"],
+      examFiles: []
+    },
+    {
+      id: "csharpm", source: "MIAO_CSHARPM", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/csharpm-data.js"], assemble: "MIAO_CSHARPM_ASSEMBLE",
+      files: [{ glob: "assets/data/csharpm/p*.js" }, "assets/data/csharpm-data.js"],
+      examFiles: []
+    },
+    {
+      id: "csharpx", source: "MIAO_CSHARPX", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/csharpx-data.js"], assemble: "MIAO_CSHARPX_ASSEMBLE",
+      files: [{ glob: "assets/data/csharpx/p*.js" }, "assets/data/csharpx-data.js"],
+      examFiles: []
+    },
+    {
+      id: "rustm", source: "MIAO_RUSTM", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/rustm-data.js"], assemble: "MIAO_RUSTM_ASSEMBLE",
+      files: [{ glob: "assets/data/rustm/p*.js" }, "assets/data/rustm-data.js"],
+      examFiles: []
+    },
+    {
+      id: "rustx", source: "MIAO_RUSTX", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/rustx-data.js"], assemble: "MIAO_RUSTX_ASSEMBLE",
+      files: [{ glob: "assets/data/rustx/p*.js" }, "assets/data/rustx-data.js"],
+      examFiles: []
+    },
+    {
+      id: "gom", source: "MIAO_GOM", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/gom-data.js"], assemble: "MIAO_GOM_ASSEMBLE",
+      files: [{ glob: "assets/data/gom/p*.js" }, "assets/data/gom-data.js"],
+      examFiles: []
+    },
+    {
+      id: "gox", source: "MIAO_GOX", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/gox-data.js"], assemble: "MIAO_GOX_ASSEMBLE",
+      files: [{ glob: "assets/data/gox/p*.js" }, "assets/data/gox-data.js"],
+      examFiles: []
+    },
+    {
+      id: "asmm", source: "MIAO_ASMM", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/asmm-data.js"], assemble: "MIAO_ASMM_ASSEMBLE",
+      files: [{ glob: "assets/data/asmm/p*.js" }, "assets/data/asmm-data.js"],
+      examFiles: []
+    },
+    {
+      id: "asmx", source: "MIAO_ASMX", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/asmx-data.js"], assemble: "MIAO_ASMX_ASSEMBLE",
+      files: [{ glob: "assets/data/asmx/p*.js" }, "assets/data/asmx-data.js"],
+      examFiles: []
+    },
+    {
+      id: "cx", source: "MIAO_CX", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/cx-data.js"], assemble: "MIAO_CX_ASSEMBLE",
+      files: [{ glob: "assets/data/cx/p*.js" }, "assets/data/cx-data.js"],
+      examFiles: []
+    },
+    {
+      id: "cppx", source: "MIAO_CPPX", updated: "2026-11-11", engine: "",
+      boot: ["assets/data/cppx-data.js"], assemble: "MIAO_CPPX_ASSEMBLE",
+      files: [{ glob: "assets/data/cppx/p*.js" }, "assets/data/cppx-data.js"],
+      examFiles: []
+    },
     /* AUTO-COURSES:BEGIN（miao-MCP 自动日更维护；这段里不要手改） */
     {
       id: "js", source: "MIAO_JS", engine: "",

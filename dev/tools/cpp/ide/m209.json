@@ -1,0 +1,65 @@
+{
+  "cid": "m209",
+  "note": "堆是什么这课只考五件事：建默认大顶堆、把五个数送进去、看大小和台口、任务要的 push 20、以及用 empty 控制的清空循环；判分只认写法，不管缩进和变量名。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行：建一个装 int 的优先队列，不额外写比较方式，让它默认就是大顶堆。",
+      "acceptRegex": ["std::priority_queue\\s*<\\s*int\\s*>\\s+\\w+"],
+      "sample": "std::priority_queue<int> pq;",
+      "why": "默认比较方向就是数大的优先，所以台口永远站着最大的那个；这里一个模板参数都不多写，才是大顶堆。",
+      "score": 20
+    },
+    {
+      "stem": "把 5、12、3、9、7 这五个数按这个顺序送进堆里，用一条循环配一个初值列表写完。",
+      "acceptRegex": ["\\.\\s*push\\s*\\(", "5\\s*,\\s*12\\s*,\\s*3\\s*,\\s*9\\s*,\\s*7"],
+      "sample": "for (int x : std::vector<int>{5, 12, 3, 9, 7}) pq.push(x);",
+      "why": "送进去的顺序不影响台口，12 是第二个进去的却留在台口；最后进去的 7 反而沉到了底下。",
+      "score": 15
+    },
+    {
+      "stem": "打印一行，同时给出堆里的人数与台口那个数，中间隔一个空格。",
+      "acceptRegex": ["\\.\\s*size\\s*\\(", "\\.\\s*top\\s*\\(", "std::println"],
+      "sample": "std::println(\"大小 {} 堆顶 {}\", pq.size(), pq.top());",
+      "why": "本机实测这一行是：大小 5 堆顶 12。size 数的是人，top 看的只是台口那一位，两件事别混。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "任务第 1 条：再 push 一个 20，然后把台口打出来，看谁站上去了。",
+      "acceptRegex": ["\\.\\s*push\\s*\\(\\s*20\\s*\\)", "\\.\\s*top\\s*\\("],
+      "sample": "pq.push(20);\nstd::println(\"push 20 之后堆顶 {}\", pq.top());",
+      "why": "20 一进数组末尾就一路往上顶，赢过父亲再赢上一层，最后站到台口；本机实测之后堆顶就是 20，原来的 12 退到下面。",
+      "coversTask": 1,
+      "score": 25
+    },
+    {
+      "stem": "写一条循环：只要堆还没空，就打印台口的数再把它 pop 掉，把台口清成空的。",
+      "acceptRegex": ["while\\s*\\(\\s*!\\s*\\w+\\s*\\.\\s*empty\\s*\\(\\s*\\)\\s*\\)", "\\.\\s*pop\\s*\\("],
+      "sample": "while (!pq.empty()) { std::print(\" {}\", pq.top()); pq.pop(); }",
+      "why": "top 只看不删，pop 才请人下场；每 pop 一次台口就换成剩下里最大的，所以这条循环吐出来的必然是从大到小。",
+      "coversTask": 1,
+      "score": 20
+    }
+  ],
+  "notes": [
+    "堆的形象说法是擂台，台口永远站着当前最强的那个，观众想看第一名抬眼就是。",
+    "堆只保证父亲不弱于儿子，兄弟之间谁大谁小不管，所以它看着乱，离排好序还差得远。",
+    "top 只负责看一眼，人还站在台口；要让他下场必须再写一次 pop。",
+    "堆在空的时 top 和 pop 都是未定义行为，取用之前先用 empty 问一句。",
+    "树是排满的完全二叉树，所以能不留空洞地摊进数组，下标 i 的孩子就是 2i+1 和 2i+2。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <queue>\n#include <vector>\n\nint main() {\n    std::priority_queue<int> pq;\n    for (int x : std::vector<int>{5, 12, 3, 9, 7}) pq.push(x);\n    std::println(\"大小 {} 堆顶 {}\", pq.size(), pq.top());\n    pq.push(20);\n    std::println(\"push 20 之后堆顶 {}\", pq.top());\n    while (!pq.empty()) { std::print(\" {}\", pq.top()); pq.pop(); }\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <queue>\n#include <vector>\n\nint main() {\n    std::priority_queue<int> pq;\n    for (int x : std::vector<int>{5, 12, 3, 9, 7}) pq.push(x);\n    std::println(\"堆顶 {}\", pq.top());\n    return 0;\n}\n",
+      "#include <print>\n#include <vector>\n\nint main() {\n    std::vector<int> v{5, 12, 3, 9, 7};\n    std::println(\"堆顶 {}\", v[0]);\n    v.push_back(20);\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <queue>\n# include <vector>\n\nint main ( )\n{\n  std::priority_queue < int > h ;\n  for ( int x : std::vector < int > { 5 , 12 , 3 , 9 , 7 } ) h . push ( x ) ;\n  std::println ( \"大小 {} 堆顶 {}\" , h . size ( ) , h . top ( ) ) ;\n  h . push ( 20 ) ;\n  std::println ( \"push 20 之后堆顶 {}\" , h . top ( ) ) ;\n  while ( ! h . empty ( ) ) { std::print ( \" {}\" , h . top ( ) ) ; h . pop ( ) ; }\n  std::println ( \"\" ) ;\n  return 0 ;\n}\n"
+    ]
+  }
+}

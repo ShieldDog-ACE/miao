@@ -1,0 +1,65 @@
+{
+  "cid": "m204",
+  "note": "哈希表这课只考三件实事：开十个格子并留 -1 暗号、用 key 对 10 取余算下标、把 37 和 47 写进去再看 7 号格；任务那一问压在三个条件上，正好盖住 syllabus 的唯一任务。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行：开一张十个格子的表，每一格先填 -1，表示还空着。",
+      "acceptRegex": ["std::vector\\s*<\\s*int\\s*>\\s+\\w+\\s*\\(\\s*10\\s*,\\s*-1\\s*\\)"],
+      "sample": "std::vector<int> table(10, -1);",
+      "why": "十个格子是十个柜门，-1 是不会和正数编号混淆的空标记；少了这个暗号，就分不清哪格有数据、哪格还空。",
+      "score": 20
+    },
+    {
+      "stem": "写一行：拿 key 对 10 取余，把算出来的编号存进一个变量。",
+      "acceptRegex": ["\\b\\w+\\s*%\\s*10\\b"],
+      "sample": "int slot = key % 10;",
+      "why": "取余把任意 key 压进 0 到 9，正好对上十个下标；下标是算出来的，不是从头数出来的。",
+      "score": 15
+    },
+    {
+      "stem": "写一行：用算出来的编号做下标，把 key 直接写进那一格。",
+      "acceptRegex": ["\\w+\\s*\\[\\s*\\w+\\s*\\]\\s*=\\s*\\w+\\s*;"],
+      "sample": "table[slot] = key;",
+      "why": "存和取走同一个下标，才能一步开对柜门；这一行就是哈希表真正落数据的地方。",
+      "coversTask": 1,
+      "score": 15
+    },
+    {
+      "stem": "任务第 1 条：把 37 和 47 一起放进那个循环里去存，两个数都要出现。",
+      "acceptRegex": ["\\{\\s*37\\s*,\\s*47\\s*\\}"],
+      "sample": "for (int key : {37, 47}) table[slot] = key;",
+      "why": "37 和 47 相差 10，对 10 取余都是 7，程序会老老实实把它们送进同一格，这正是任务要你观察的撞车。",
+      "coversTask": 1,
+      "score": 25
+    },
+    {
+      "stem": "写一行：把 7 号格里现在装着的东西打出来，看看最后留下的是谁。",
+      "acceptRegex": ["std::println\\s*\\(", "\\w+\\s*\\[\\s*7\\s*\\]"],
+      "sample": "std::println(\"7 号格: {}\", table[7]);",
+      "why": "7 号格只放得下一个值，后到的 47 写进去就把 37 顶掉，打印出来是 47，不是两个都在。",
+      "coversTask": 1,
+      "score": 25
+    }
+  ],
+  "notes": [
+    "哈希表用 key 对表长取余算出下标，一步跳到那一格，不再从头逐个比较。",
+    "表长固定时要给空格子留一个不会和真数据混淆的标记，这一课用 -1。",
+    "两个 key 相差表长的整数倍就会算到同一个下标，这种情况叫冲突。",
+    "一格只放一个值时，后写进去的会覆盖先写进去的，程序不会报错也不会提醒。",
+    "存放和读取必须用同一个算式，算出来的下标一致，门才开在同一格。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\nint main() {\n    std::vector<int> table(10, -1);\n    for (int key : {37, 47}) {\n        int slot = key % 10;\n        table[slot] = key;\n        std::println(\"{} 算出来是 {} 号格\", key, slot);\n    }\n    std::println(\"7 号格: {}\", table[7]);\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <vector>\nint main() {\n    std::vector<int> table(10, 0);\n    int slot = 37 % 10;\n    table[slot] = 37;\n    std::println(\"{} 号格\", table[7]);\n}\n",
+      "#include <print>\n#include <vector>\nint main() {\n    std::vector<int> table;\n    table.push_back(37);\n    table.push_back(47);\n    std::println(\"{} 和 {}\", table[0], table[1]);\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <vector>\n\nint main ( )\n{\n    std::vector < int > tab ( 10 , -1 ) ;\n    for ( int k : { 37 , 47 } )\n    {\n        int pos = k % 10 ;\n        tab [ pos ] = k ;\n        std::println ( \"{} 算出来是 {} 号格\" , k , pos ) ;\n    }\n    std::println ( \"7 号格: {}\" , tab [ 7 ] ) ;\n}\n"
+    ]
+  }
+}

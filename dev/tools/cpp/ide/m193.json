@@ -1,0 +1,77 @@
+{
+  "cid": "m193",
+  "title": "第 193 课考试 · 单调栈求下一个更大的数",
+  "task": "任务题目：用单调栈一趟求出每个数右边第一个更大的数 —— 先照原样写小于号版本跑数组 2 1 2 4 3，再把比较符翻成大于号，看它变成下一个更小。",
+  "hint": "卡住了先回看正文「演示 1」和「演示 3」：栈里存的是下标不是值，while 里要一直弹到不满足条件为止，那两段把每一步都摊开讲过。",
+  "note": "五条条件全部落在单调栈的骨架动作上，最后一条单拿任务 1 的改符号出来判，两条任务都被盖住。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行：开答案数组 ans，长度跟 a 一样，每一格先填 -1。",
+      "acceptRegex": ["std\\s*::\\s*vector\\s*<\\s*int\\s*>\\s+ans\\s*\\(\\s*a\\s*\\.\\s*size\\s*\\(\\s*\\)\\s*,\\s*-1\\s*\\)"],
+      "sample": "std::vector<int> ans(a.size(), -1);",
+      "why": "右边没有更大数的位置永远等不到人来填，-1 就是它们的最终答案，所以一开始就要铺满。",
+      "coversTask": 2,
+      "score": 10
+    },
+    {
+      "stem": "写一行：开一个只装下标的 stack，变量名叫 st。",
+      "acceptRegex": ["std\\s*::\\s*stack\\s*<\\s*int\\s*>\\s+st\\s*;"],
+      "sample": "std::stack<int> st;",
+      "why": "栈里要存的是位置下标，这样被弹走时才知道答案该写进 ans 的哪一格。",
+      "coversTask": 2,
+      "score": 15
+    },
+    {
+      "stem": "写一行 while 条件：栈不空，并且栈顶那个下标对应的值比 a[i] 小。",
+      "acceptRegex": ["while\\s*\\(\\s*!\\s*st\\s*\\.\\s*empty\\s*\\(\\s*\\)\\s*&&\\s*a\\s*\\[\\s*st\\s*\\.\\s*top\\s*\\(\\s*\\)\\s*\\]\\s*<\\s*a\\s*\\[\\s*i\\s*\\]\\s*\\)"],
+      "sample": "while (!st.empty() && a[st.top()] < a[i]) {",
+      "why": "小于号才表示「严格更大」，相等的人不弹，继续留在栈里等下一个；写成小于等于答案就错了。",
+      "coversTask": 2,
+      "score": 20
+    },
+    {
+      "stem": "写两行：栈顶那个人找到了答案，把 a[i] 写进 ans 对应格子，然后弹掉栈顶。",
+      "acceptRegex": ["ans\\s*\\[\\s*st\\s*\\.\\s*top\\s*\\(\\s*\\)\\s*\\]\\s*=\\s*a\\s*\\[\\s*i\\s*\\]\\s*;\\s*st\\s*\\.\\s*pop\\s*\\(\\s*\\)"],
+      "sample": "ans[st.top()] = a[i];\nst.pop();",
+      "why": "被挤走的那个下标当场结算，答案就是把它挤走的 a[i]；先写答案再 pop，顺序反了就不知道写给谁。",
+      "coversTask": 2,
+      "score": 15
+    },
+    {
+      "stem": "在每轮循环的末尾，把当前下标 i 压进 st，让它开始排队。",
+      "acceptRegex": ["st\\s*\\.\\s*push\\s*\\(\\s*i\\s*\\)"],
+      "sample": "st.push(i);",
+      "why": "弹完所有比它矮的，自己也要进栈等右边的大数；忘了这一步，栈永远是空的，while 一次都不执行。",
+      "coversTask": 2,
+      "score": 20
+    },
+    {
+      "stem": "任务第 1 条：把比较符换成大于号，写出求下一个更小的 while 条件。",
+      "acceptRegex": ["a\\s*\\[\\s*st\\s*\\.\\s*top\\s*\\(\\s*\\)\\s*\\]\\s*>\\s*a\\s*\\[\\s*i\\s*\\]"],
+      "sample": "while (!st.empty() && a[st.top()] > a[i]) {",
+      "why": "大于号时，被弹走的人是因为来了个更小的数，答案就从下一个更大翻成下一个更小，整个骨架一行都不用改。",
+      "coversTask": 1,
+      "score": 20
+    }
+  ],
+  "notes": [
+    "单调栈里存下标不存值，答案要按位置回填，值随时用 a[下标] 取。",
+    "栈里从底到顶保持递减，新数把比它小的全挤走，每个人进出各一次。",
+    "比较符用小于号求严格更大，写成小于等于相等的人也会被弹走，答案就错了。",
+    "数组全程递减时 while 一次都不执行，答案整排 -1，栈反而长到 n。",
+    "被弹的那一刻写答案，扫完还留在栈里的位置保持初值 -1。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\n#include <stack>\nint main() {\n    std::vector<int> a = {2, 1, 2, 4, 3};\n    std::vector<int> ans(a.size(), -1);\n    std::stack<int> st;\n    for (int i = 0; i < (int)a.size(); ++i) {\n        while (!st.empty() && a[st.top()] < a[i]) {\n            ans[st.top()] = a[i]; st.pop();\n        }\n        st.push(i);\n    }\n    for (int x : ans) std::print(\"{} \", x);\n    std::println(\"\");\n    while (!st.empty()) st.pop();\n    ans.assign(a.size(), -1);\n    for (int i = 0; i < (int)a.size(); ++i) {\n        while (!st.empty() && a[st.top()] > a[i]) {\n            ans[st.top()] = a[i]; st.pop();\n        }\n        st.push(i);\n    }\n    for (int x : ans) std::print(\"{} \", x);\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <vector>\n#include <stack>\nint main() {\n    std::vector<int> a = {2, 1, 2, 4, 3};\n    std::vector<int> ans(a.size(), -1);\n    std::stack<int> st;\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <vector>\n# include <stack>\n\nint main ( )\n{\n  std::vector < int > a = { 2 , 1 , 2 , 4 , 3 } ;\n  std::vector < int > ans ( a . size ( ) , -1 ) ;\n  std::stack < int > st ;\n  for ( int i = 0 ; i < ( int ) a . size ( ) ; ++i )\n  {\n    while ( ! st . empty ( ) && a [ st . top ( ) ] < a [ i ] )\n    {\n      ans [ st . top ( ) ] = a [ i ] ;\n      st . pop ( ) ;\n    }\n    st . push ( i ) ;\n  }\n  for ( int v : ans ) std::print ( \"{} \" , v ) ;\n  std::println ( \"\" ) ;\n  while ( ! st . empty ( ) ) st . pop ( ) ;\n  ans . assign ( a . size ( ) , -1 ) ;\n  for ( int i = 0 ; i < ( int ) a . size ( ) ; ++i )\n  {\n    while ( ! st . empty ( ) && a [ st . top ( ) ] > a [ i ] )\n    {\n      ans [ st . top ( ) ] = a [ i ] ;\n      st . pop ( ) ;\n    }\n    st . push ( i ) ;\n  }\n  for ( int v : ans ) std::print ( \"{} \" , v ) ;\n  std::println ( \"\" ) ;\n  return 0 ;\n}\n"
+    ]
+  }
+}

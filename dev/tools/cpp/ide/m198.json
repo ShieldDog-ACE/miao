@@ -1,0 +1,87 @@
+{
+  "cid": "m198",
+  "title": "第 198 课考试 · 层序遍历",
+  "task": "任务题目：先搭好 a 当根、b 在左、c 在右的三节点树，再只给 c 补上左孩子 f（值 6）和右孩子 g（值 7），最后用队列按层打印一遍，看输出的顺序怎么变。",
+  "hint": "卡住了先回看正文「演示 1」到「演示 3」：根怎么入队、队首怎么取、左右孩子按什么顺序排队尾，三段演示的输出都摆在那儿。",
+  "note": "任务落脚在「给 c 加 f、g 之后打印顺序怎么变」，所以四条判队列骨架和挂孩子的写法，最后一条用注释把 1 2 3 6 7 这个新顺序收口。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "开一个装节点指针的队列，根不为空就把它推进去。",
+      "acceptRegex": [
+        "queue\\s*<\\s*Node\\s*\\*\\s*>",
+        "push\\s*\\(\\s*(&\\s*)?\\w+\\s*\\)"
+      ],
+      "sample": "std::queue<Node*> q;\nq.push(&a);",
+      "why": "层序靠先进先出，队列里装的是节点地址，不是值；根先进队，整趟扫描才有起点。",
+      "coversTask": 1,
+      "score": 10
+    },
+    {
+      "stem": "写循环：队列不空就一直转，每轮取队首、把它弹出队列、打印它的值。",
+      "acceptRegex": [
+        "while\\s*\\(\\s*!\\s*\\w+\\s*\\.\\s*empty\\s*\\(\\s*\\)\\s*\\)",
+        "\\bfront\\s*\\(\\s*\\)",
+        "\\bpop\\s*\\(\\s*\\)"
+      ],
+      "sample": "while (!q.empty()) {\n    Node* p = q.front(); q.pop();\n    std::print(\"{} \", p->val);\n}",
+      "why": "队列不空说明还有节点没出场；取队首是看它，弹出是把它请走，两件事都要做，漏了 pop 会死循环。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "打印完一个节点，把它的左孩子、右孩子依次排到队尾，顺序先左后右。",
+      "acceptRegex": [
+        "->\\s*left[^;]*push",
+        "->\\s*right[^;]*push"
+      ],
+      "sample": "if (p->left) q.push(p->left);\nif (p->right) q.push(p->right);",
+      "why": "孩子排在队尾，等同一层的人全走完才轮到它们；先左后右，打印出来才是从左到右。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "任务这一步：建 f 值 6、g 值 7，把 f 挂成 c 的左孩子、g 挂成 c 的右孩子。",
+      "acceptRegex": [
+        "\\bf\\s*\\{\\s*6\\s*\\}",
+        "\\bg\\s*\\{\\s*7\\s*\\}",
+        "c\\s*\\.\\s*left\\s*=\\s*&\\s*f",
+        "c\\s*\\.\\s*right\\s*=\\s*&\\s*g"
+      ],
+      "sample": "Node f{6}, g{7};\nc.left = &f;\nc.right = &g;",
+      "why": "f、g 落在第三层，只有挂到 c 下面，层序才会把它们排在前三个数之后。",
+      "coversTask": 1,
+      "score": 25
+    },
+    {
+      "stem": "用一行注释记下加了 f、g 之后的打印顺序，五个数依次是 1 2 3 6 7。",
+      "acceptRegex": [
+        "//[^\\n]*1\\s*2\\s*3\\s*6\\s*7"
+      ],
+      "sample": "// 加 f、g 后输出 1 2 3 6 7",
+      "why": "b 没有孩子，2 弹出时不往后塞人；等 3 弹出才把 6、7 排队尾，所以它们接在 3 后面。",
+      "coversTask": 1,
+      "score": 25,
+      "acceptOn": "buffer"
+    }
+  ],
+  "notes": [
+    "队列先进先出，先入队的节点先被打印。",
+    "层序每弹出一个节点，就把它的左孩子、右孩子依次排到队尾。",
+    "队列里存节点指针，才能顺着它找到孩子。",
+    "入队之前先判根空不空，空树直接不收。",
+    "每轮开头量一下队列长度，就知道这一层还剩几个节点。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <queue>\nstruct Node {\n    int val;\n    Node* left = nullptr;\n    Node* right = nullptr;\n};\nint main() {\n    Node a{1}, b{2}, c{3}, f{6}, g{7};\n    a.left = &b;\n    a.right = &c;\n    c.left = &f;\n    c.right = &g;\n    std::queue<Node*> q;\n    q.push(&a);\n    while (!q.empty()) {\n        Node* p = q.front(); q.pop();\n        std::print(\"{} \", p->val);\n        if (p->left) q.push(p->left);\n        if (p->right) q.push(p->right);\n    }\n    std::println(\"\");\n    // 加 f、g 后输出 1 2 3 6 7\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <queue>\nstruct Node {\n    int val;\n    Node* left = nullptr;\n    Node* right = nullptr;\n};\nint main() {\n    Node a{1}, b{2}, c{3};\n    a.left = &b;\n    a.right = &c;\n    std::queue<Node*> q;\n    q.push(&a);\n    while (!q.empty()) {\n        Node* p = q.front(); q.pop();\n        std::print(\"{} \", p->val);\n        if (p->left) q.push(p->left);\n        if (p->right) q.push(p->right);\n    }\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <queue>\n\nstruct  Node\n{\n  int  val ;\n  Node * left = nullptr ;\n  Node * right = nullptr ;\n} ;\n\nint main ( )\n{\n  Node  a { 1 } , b { 2 } , c { 3 } , f { 6 } , g { 7 } ;\n  a . left = & b ;   a . right = & c ;\n  c . left = & f ;   c . right = & g ;\n  std::queue < Node * > line ;\n  line . push ( & a ) ;\n  while ( ! line . empty ( ) )\n  {\n    Node * cur = line . front ( ) ; line . pop ( ) ;\n    std::print ( \"{} \" , cur -> val ) ;\n    if ( cur -> left ) line . push ( cur -> left ) ;\n    if ( cur -> right ) line . push ( cur -> right ) ;\n  }\n  std::println ( \"\" ) ;\n  // 顺序是 1 2 3 6 7\n  return 0 ;\n}\n"
+    ]
+  }
+}

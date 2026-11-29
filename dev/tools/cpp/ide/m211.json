@@ -1,0 +1,66 @@
+{
+  "cid": "m211",
+  "note": "小顶堆这课：三参数声明、五个数进堆看台口、任务要的删参数再看堆顶、while 出队、末尾注释记下观察，正好一条从写法到验证的链。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行完整声明：建一个小顶堆，三个模板参数按顺序写全——装 int、用 vector 装、按 greater 比。",
+      "acceptRegex": ["std::priority_queue\\s*<\\s*int\\s*,\\s*std::vector\\s*<\\s*int\\s*>\\s*,\\s*std::greater\\s*<\\s*int\\s*>\\s*>\\s*\\w+"],
+      "sample": "std::priority_queue<int, std::vector<int>, std::greater<int>> pq;",
+      "why": "第二个参数是容器，第三个才是比较器；想改第三个就必须先把第二个写全，三个参数按位置传，少写一个都编译不过。",
+      "score": 20
+    },
+    {
+      "stem": "把 5、12、3、9、7 按这个顺序 push 进去，然后打印台口那个数。",
+      "acceptRegex": ["\\.\\s*push\\s*\\(", "5\\s*,\\s*12\\s*,\\s*3\\s*,\\s*9\\s*,\\s*7", "\\.\\s*top\\s*\\("],
+      "sample": "for (int x : std::vector<int>{5, 12, 3, 9, 7}) pq.push(x);\nstd::println(\"小顶堆堆顶 {}\", pq.top());",
+      "why": "方向一翻，台口站的就是最小的 3，而不是上一课那个 12；五个数的插入顺序对此没有影响。",
+      "coversTask": 1,
+      "score": 15
+    },
+    {
+      "stem": "任务第 1 条：再建一个只写一个模板参数的堆，把同样五个数放进去，把它的堆顶打出来。",
+      "acceptRegex": ["std::priority_queue\\s*<\\s*int\\s*>\\s+\\w+", "\\.\\s*top\\s*\\(", "std::println"],
+      "sample": "std::priority_queue<int> back;\nfor (int x : std::vector<int>{5, 12, 3, 9, 7}) back.push(x);\nstd::println(\"删掉之后堆顶 {}\", back.top());",
+      "why": "删掉后两个参数就退回默认方向，本机实测堆顶从 3 变成 12，整条出队顺序也跟着反了过来。代码不报错，结果却相反，这才是它危险的地方。",
+      "coversTask": 1,
+      "score": 35
+    },
+    {
+      "stem": "写一条出队循环：堆没空就一直走，每圈打印台口再 pop，让五个数从小到大出来。",
+      "acceptRegex": ["while\\s*\\(\\s*!\\s*\\w+\\s*\\.\\s*empty\\s*\\(\\s*\\)\\s*\\)", "\\.\\s*pop\\s*\\("],
+      "sample": "while (!pq.empty()) { std::print(\" {}\", pq.top()); pq.pop(); }",
+      "why": "循环本身跟上一课一字不差，变的只有声明那一行；本机实测小顶堆吐出来是 3 5 7 9 12。",
+      "score": 20
+    },
+    {
+      "stem": "在程序末尾补一行注释，写下删掉比较器之后台口变成了哪个数（至少六个字）。",
+      "acceptRegex": ["//[^\\n]{6,}"],
+      "sample": "// 删掉之后堆顶变成 12",
+      "why": "这一步只判你有没有留下观察记录；具体数值得你自己对着终端核，本机实测是 12。",
+      "coversTask": 1,
+      "score": 10,
+      "acceptOn": "buffer"
+    }
+  ],
+  "notes": [
+    "优先队列有三个模板参数：装什么类型、用什么容器、按什么规则比，平时只写第一个，后两个由标准库补成 vector 和 less。",
+    "less 的语义是谁大谁优先级高，所以默认堆顶是最大值；换成 greater 之后最大的沉底，最小的站台口。",
+    "比较器名字有欺骗性：greater 表示用大于号比，效果却是小的优先，别按字面理解成大的优先。",
+    "只删掉第三个参数、留着 vector 也能编译，比较器退回默认，堆顶会从 3 悄悄变成 12。",
+    "判断小顶堆写对没写对不用背参数，跑一次 top 就行：台口是最小值就对了。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <queue>\n#include <vector>\n#include <functional>\n\nint main() {\n    std::priority_queue<int, std::vector<int>, std::greater<int>> pq;\n    for (int x : std::vector<int>{5, 12, 3, 9, 7}) pq.push(x);\n    std::println(\"小顶堆堆顶 {}\", pq.top());\n    std::print(\"从小到大:\");\n    while (!pq.empty()) { std::print(\" {}\", pq.top()); pq.pop(); }\n    std::println(\"\");\n    std::priority_queue<int> back;\n    for (int x : std::vector<int>{5, 12, 3, 9, 7}) back.push(x);\n    std::println(\"删掉之后堆顶 {}\", back.top());\n    // 删掉之后堆顶变成 12\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <queue>\n#include <vector>\n\nint main() {\n    std::priority_queue<int> pq;\n    for (int x : std::vector<int>{5, 12, 3, 9, 7}) pq.push(x);\n    std::println(\"堆顶 {}\", pq.top());\n    return 0;\n}\n",
+      "#include <print>\n#include <queue>\n#include <vector>\n\nint main() {\n    std::priority_queue<int, std::vector<int>, std::greater<int>> pq;\n    for (int x : std::vector<int>{5, 12, 3, 9, 7}) pq.push(x);\n    std::println(\"堆顶 {}\", pq.top());\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <queue>\n# include <vector>\n# include <functional>\n\nint main ( )\n{\n  std::priority_queue < int , std::vector < int > , std::greater < int > > h ;\n  for ( int v : std::vector < int > { 5 , 12 , 3 , 9 , 7 } ) h . push ( v ) ;\n  std::println ( \"小顶堆堆顶 {}\" , h . top ( ) ) ;\n  std::print ( \"从小到大:\" ) ;\n  while ( ! h . empty ( ) ) { std::print ( \" {}\" , h . top ( ) ) ; h . pop ( ) ; }\n  std::println ( \"\" ) ;\n  std::priority_queue < int > b ;\n  for ( int v : std::vector < int > { 5 , 12 , 3 , 9 , 7 } ) b . push ( v ) ;\n  std::println ( \"删掉之后堆顶 {}\" , b . top ( ) ) ;\n  // 删掉之后堆顶是 12\n  return 0 ;\n}\n"
+    ]
+  }
+}

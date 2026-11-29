@@ -1,0 +1,58 @@
+{
+  "cid": "m212",
+  "note": "Top-K 这课：三参数小顶堆、座位没满与满员两分支、两处 3 改 5、出堆循环，四条把「只留 K 个座位」这件事从写法到验证串起来。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行完整声明：建一个小顶堆，三个模板参数按顺序写全——装 int、用 vector 装、按 greater 比。",
+      "acceptRegex": ["std::priority_queue\\s*<\\s*int\\s*,\\s*std::vector\\s*<\\s*int\\s*>\\s*,\\s*std::greater\\s*<\\s*int\\s*>\\s*>\\s*\\w+"],
+      "sample": "std::priority_queue<int, std::vector<int>, std::greater<int>> seat;",
+      "why": "座位堆必须是小顶堆，台口才站着当前 K 个里最弱的那位；第二个参数是容器、第三个才是比较器，想改第三个就得先把第二个写全。",
+      "score": 20
+    },
+    {
+      "stem": "写座位判断：人数没满时直接 push 坐满，满了以后只有比台口大的数才 pop 掉旧的再 push 进来。",
+      "acceptRegex": ["if\\s*\\(\\s*[^;\\n]*size\\s*\\(\\s*\\)\\s*<\\s*\\d+", "\\belse\\b", "\\w+\\s*>\\s*\\w+\\s*\\.\\s*top\\s*\\(\\s*\\)", "\\.\\s*pop\\s*\\("],
+      "sample": "if ((int)seat.size() < 3) seat.push(x);\nelse if (x > seat.top()) { seat.pop(); seat.push(x); }",
+      "why": "先问人数再问大小，顺序颠倒就会在空堆上取台口；比门口弱的人连门都进不来，只有更强的才享受换人这套动作。",
+      "coversTask": 1,
+      "score": 30
+    },
+    {
+      "stem": "任务第 1 条：把座位数和打印的标题都从 3 改成 5，找出前 5 名。",
+      "acceptRegex": ["size\\s*\\(\\s*\\)\\s*<\\s*5", "std::print(ln)?\\s*\\(\\s*\"[^\"]*5"],
+      "sample": "if ((int)seat.size() < 5) seat.push(x);\nstd::print(\"前 5 名:\");",
+      "why": "两处都要改：只改判断不改打印，屏幕写着前 3 名却跟着五个数，核对的人会被自己骗过去。本机实测前五名是 99 95 90 88 84。",
+      "coversTask": 1,
+      "score": 30
+    },
+    {
+      "stem": "写一条出队循环：堆没空就一直走，每圈打印台口再 pop，把这几个数吐出来。",
+      "acceptRegex": ["while\\s*\\(\\s*!\\s*\\w+\\s*\\.\\s*empty\\s*\\(\\s*\\)\\s*\\)", "\\.\\s*top\\s*\\(\\s*\\)", "\\.\\s*pop\\s*\\(\\s*\\)", "std::print"],
+      "sample": "while (!seat.empty()) { std::print(\" {}\", seat.top()); seat.pop(); }",
+      "why": "先打再删，打出来的才是当场那位；小顶堆吐出来是从小到大，第一名排在最后面。",
+      "coversTask": 1,
+      "score": 20
+    }
+  ],
+  "notes": [
+    "小顶堆的台口站着最小值，它正好是「当前这 K 个里最弱的」那句话的代言人。",
+    "人数没坐满之前不谈淘汰，先 push 把椅子填满，满了以后才轮到和台口比大小。",
+    "用大顶堆去挤人，赶走的恰好是最强的，最后留下的是最小的三个，方向一反全盘皆错。",
+    "小顶堆吐出来是从小到大，第一名排在最后，按名次念就得倒着打。",
+    "座位堆只占 K 个格子的内存，跟数据总量无关，流式数据来一条看一条就行。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <queue>\n#include <vector>\n\nint main() {\n    std::vector<int> score{88, 72, 95, 61, 84, 90, 55, 78, 99, 67};\n    std::priority_queue<int, std::vector<int>, std::greater<int>> seat;\n    for (int x : score) {\n        if ((int)seat.size() < 5) seat.push(x);\n        else if (x > seat.top()) { seat.pop(); seat.push(x); }\n    }\n    std::print(\"前 5 名:\");\n    while (!seat.empty()) { std::print(\" {}\", seat.top()); seat.pop(); }\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <queue>\n#include <vector>\n\nint main() {\n    std::vector<int> score{88, 72, 95, 61, 84, 90, 55, 78, 99, 67};\n    std::priority_queue<int> seat;\n    for (int x : score) {\n        seat.push(x);\n        if ((int)seat.size() > 5) seat.pop();\n    }\n    std::print(\"前 5 名:\");\n    while (!seat.empty()) { std::print(\" {}\", seat.top()); seat.pop(); }\n}\n",
+      "#include <print>\n#include <queue>\n#include <vector>\n\nint main() {\n    std::vector<int> score{88, 72, 95, 61, 84, 90, 55, 78, 99, 67};\n    std::priority_queue<int, std::vector<int>, std::greater<int>> seat;\n    for (int x : score) {\n        if ((int)seat.size() < 3) seat.push(x);\n    }\n    std::print(\"前 3 名:\");\n    while (!seat.empty()) { std::print(\" {}\", seat.top()); seat.pop(); }\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <queue>\n# include <vector>\n\nint main ( )\n{\n  std::vector < int > score { 88 , 72 , 95 , 61 , 84 , 90 , 55 , 78 , 99 , 67 } ;\n  std::priority_queue < int , std::vector < int > , std::greater < int > > q ;\n  for ( int v : score )\n  {\n    if ( ( int ) q . size ( ) < 5 ) q . push ( v ) ;\n    else if ( v > q . top ( ) ) { q . pop ( ) ; q . push ( v ) ; }\n  }\n  std::print ( \"前 5 名:\" ) ;\n  while ( ! q . empty ( ) ) { std::print ( \" {}\" , q . top ( ) ) ; q . pop ( ) ; }\n  std::println ( \"\" ) ;\n  return 0 ;\n}\n"
+    ]
+  }
+}

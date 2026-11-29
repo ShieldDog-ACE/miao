@@ -1,0 +1,67 @@
+{
+  "cid": "m206",
+  "note": "find 这课任务要求画出前后数组变化，编辑器里就拆成三件能判的事：建出那份 parent、写出带压缩的 find、前后各打一遍数组，任务分压在全部条件上。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行：建出 parent 数组，内容依次是 0、0、1、3、4。",
+      "acceptRegex": ["std::vector\\s*<\\s*int\\s*>\\s+\\w+\\s*=\\s*\\{\\s*0\\s*,\\s*0\\s*,\\s*1\\s*,\\s*3\\s*,\\s*4\\s*\\}"],
+      "sample": "std::vector<int> p = {0, 0, 1, 3, 4};",
+      "why": "2 的上级是 1、1 的上级是 0、0 自己当头儿，3 和 4 各自当家；这份数组就是 find 要爬的那棵树。",
+      "coversTask": 1,
+      "score": 15
+    },
+    {
+      "stem": "写一个函数：名字叫 find，收下 parent 和一个人，返回这个人的头儿。",
+      "acceptRegex": ["int\\s+find\\s*\\(\\s*std::vector\\s*<\\s*int\\s*>\\s*&\\s*\\w+\\s*,\\s*int\\s+\\w+\\s*\\)"],
+      "sample": "int find(std::vector<int>& p, int x) {",
+      "why": "parent 必须按引用传，压缩才有地方写回去；按值传只是拿到一份副本，改了也传不回来。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "在 find 里写一行：p[x] 不是头儿时，递归问到它的上级的头儿，再把这个结果写回 p[x]。",
+      "acceptRegex": ["\\w+\\s*\\[\\s*\\w+\\s*\\]\\s*=\\s*find\\s*\\("],
+      "sample": "if (p[x] != x) p[x] = find(p, p[x]);",
+      "why": "把递归结果写回 p[x] 就是路径压缩：2 问完一次，上级直接从 1 变成 0，下次少走一步。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "写一行：调用 find，问 2 号人的头儿是谁。",
+      "acceptRegex": ["find\\s*\\(\\s*\\w+\\s*,\\s*2\\s*\\)"],
+      "sample": "std::println(\"find(2) 得 {}\", find(p, 2));",
+      "why": "从 2 往上走两节到 0，返回值是 0；问的过程中 parent[2] 被改成 0。",
+      "coversTask": 1,
+      "score": 15
+    },
+    {
+      "stem": "写两段：找之前先用范围 for 把 parent 打一遍，找之后再打一遍，前后好对照。",
+      "acceptRegex": ["std::print\\s*\\(", "for\\s*\\(\\s*int\\s+\\w+\\s*:\\s*\\w+\\s*\\)"],
+      "sample": "std::print(\"前:\");\nfor (int v : p) std::print(\" {}\", v);",
+      "why": "前一份是 0 0 1 3 4，后一份是 0 0 0 3 4，只动了 2 号那一格，正好对上任务要画的变化。",
+      "coversTask": 1,
+      "score": 30
+    }
+  ],
+  "notes": [
+    "parent 数组的下标是人，值是上级；parent[i] 等于 i 说明 i 是这一伙的头儿。",
+    "find 从 x 出发反复做 x = parent[x]，直到 parent[x] 等于 x 才停下来。",
+    "路径压缩在 find 返回时把沿路每个人的上级改成头儿，链就变短了。",
+    "初始化要让 parent[i] = i，每个人都先自己当自己的头儿。",
+    "压缩只改沿路的指针，不换头儿，所以 find 的返回值压缩前后必须一样。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\nint find(std::vector<int>& p, int x) {\n    if (p[x] != x) p[x] = find(p, p[x]);\n    return p[x];\n}\nint main() {\n    std::vector<int> p = {0, 0, 1, 3, 4};\n    std::print(\"前:\");\n    for (int v : p) std::print(\" {}\", v);\n    std::println(\"\");\n    std::println(\"find(2) 得 {}\", find(p, 2));\n    std::print(\"后:\");\n    for (int v : p) std::print(\" {}\", v);\n    std::println(\"\");\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <vector>\nint find(std::vector<int>& p, int x) { return p[x]; }\nint main() {\n    std::vector<int> p = {0, 0, 1, 3, 4};\n    std::println(\"{}\", find(p, 2));\n}\n",
+      "#include <print>\n#include <vector>\nint find(std::vector<int>& p, int x) {\n    if (p[x] != x) p[x] = find(p, p[x]);\n    return p[x];\n}\nint main() {\n    std::vector<int> p(5);\n    std::println(\"find(2) 得 {}\", find(p, 2));\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <vector>\n\nint find ( std::vector < int > & par , int node )\n{\n    if ( par [ node ] != node ) par [ node ] = find ( par , par [ node ] ) ;\n    return par [ node ] ;\n}\n\nint main ( )\n{\n    std::vector < int > par = { 0 , 0 , 1 , 3 , 4 } ;\n    std::print ( \"前:\" ) ;\n    for ( int u : par ) std::print ( \" {}\" , u ) ;\n    std::println ( \"\" ) ;\n    std::println ( \"find(2) 得 {}\" , find ( par , 2 ) ) ;\n    std::print ( \"后:\" ) ;\n    for ( int u : par ) std::print ( \" {}\" , u ) ;\n    std::println ( \"\" ) ;\n}\n"
+    ]
+  }
+}

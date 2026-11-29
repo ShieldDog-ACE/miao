@@ -1,0 +1,78 @@
+{
+  "cid": "m187",
+  "note": "这课三条腿：尾巴当栈口、后进先出、空栈先判再取；任务 1 拆成摞两个页面和 pop 后报栈顶，任务 2 要一句为什么，收进 buffer 注释。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行：开一个装 int 的 vector 当栈，变量名自己起，别加任何容量参数。",
+      "acceptRegex": ["std\\s*::\\s*vector\\s*<\\s*int\\s*>\\s+\\w+\\s*;"],
+      "sample": "std::vector<int> st;",
+      "why": "空 vector 就是一摞空盘子，尾部才是栈口；加容量参数就成了预填空格，那和栈没关系。",
+      "score": 15
+    },
+    {
+      "stem": "把 1、2、3 依次摞上栈：三次 push_back，一个接一个。",
+      "acceptRegex": ["push_back\\s*\\(\\s*1\\s*\\)", "push_back\\s*\\(\\s*2\\s*\\)", "push_back\\s*\\(\\s*3\\s*\\)"],
+      "sample": "st.push_back(1);\nst.push_back(2);\nst.push_back(3);",
+      "why": "push_back 往尾巴加，谁最后加谁就在栈顶；三只盘子摞好之后栈顶是 3。",
+      "score": 15
+    },
+    {
+      "stem": "任务第 1 条前半：再 push 两个页面（随便两个中文字符串）摞进另一个装字符串的栈。",
+      "acceptRegex": [
+        "std\\s*::\\s*vector\\s*<\\s*std\\s*::\\s*string\\s*>",
+        "\\.\\s*push_back\\s*\\(\\s*\"[^\"]+\"\\s*\\)[\\s\\S]{0,160}?\\.\\s*push_back\\s*\\(\\s*\"[^\"]+\"\\s*\\)"
+      ],
+      "sample": "std::vector<std::string> pages;\npages.push_back(\"首页\");\npages.push_back(\"课程\");",
+      "why": "浏览器历史就是一摞页面，每打开一页就往顶上摞一只，新页面永远在最上面。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "任务第 1 条后半：pop 一次，然后把新的栈顶打印出来。",
+      "acceptRegex": [
+        "\\.\\s*pop_back\\s*\\(\\s*\\)",
+        "println\\s*\\([^;]*\\.\\s*back\\s*\\(\\s*\\)"
+      ],
+      "sample": "pages.pop_back();\nstd::println(\"顶部现在是 {}\", pages.back());",
+      "why": "pop_back 只把顶上那只拿走，不告诉你是谁；想知道新的栈顶，撤完再读一次 back()。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "取栈顶之前先问一句空不空：用感叹号加 empty 写出这个判断。",
+      "acceptRegex": ["if\\s*\\(\\s*!\\s*\\w+\\s*\\.\\s*empty\\s*\\(\\s*\\)\\s*\\)"],
+      "sample": "if (!pages.empty()) std::println(\"{}\", pages.back());",
+      "why": "空栈上取栈顶没有保证，本机实测轻则读到乱数、重则当场崩；先判空再取是硬规矩。",
+      "score": 10
+    },
+    {
+      "stem": "任务第 2 条：留一行注释，说清食堂摞盘子为什么天然是栈（至少四个字）。",
+      "acceptRegex": ["//[^\\n]{4,}"],
+      "sample": "// 摞盘子后放上去的最先被拿走，正是后进先出",
+      "why": "这句话只判你确实写了注释，内容这块编辑器判不了；关键是把后进先出和只开一个口联系起来。",
+      "coversTask": 2,
+      "score": 20,
+      "acceptOn": "buffer"
+    }
+  ],
+  "notes": [
+    "栈只开一个口，最后放进去的最先被拿出来，这条规矩叫后进先出。",
+    "vector 的尾巴就是栈口：push_back 往上摞，back 看栈顶，pop_back 拿走栈顶。",
+    "pop_back 的返回值是空的，它只负责拿走；想知道拿的是谁，得先 back 存一份。",
+    "空栈上读 back 没有任何保证，取之前先用 empty 问一句。",
+    "std::stack 是包好的栈，接口叫 push、top、pop，但它不给下标也不给遍历。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <string>\n#include <vector>\n\nint main() {\n    std::vector<int> st;\n    st.push_back(1);\n    st.push_back(2);\n    st.push_back(3);\n    st.pop_back();\n    std::println(\"栈顶 {}\", st.back());\n\n    std::vector<std::string> pages;\n    pages.push_back(\"首页\");\n    pages.push_back(\"课程\");\n    pages.push_back(\"详情\");\n    pages.pop_back();\n    std::println(\"后退到 {}，栈里还剩 {} 页\", pages.back(), pages.size());\n\n    if (!pages.empty()) std::println(\"顶上现在是 {}\", pages.back());\n    // 摞盘子就是栈：最后放上去的最先被拿走，后进先出\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <vector>\nint main() {\n    std::vector<int> st;\n    st.push_back(1);\n    st.push_back(2);\n    st.push_back(3);\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <string>\n# include <vector>\n\nint main ( )\n{\n  std::vector < int > stack;\n  stack . push_back ( 1 );\n  stack . push_back ( 2 );\n  stack . push_back ( 3 );\n  stack . pop_back ( );\n  std::println ( \"顶上 {}\" , stack . back ( ) );\n\n  std::vector < std::string > hist;\n  hist.push_back ( \"第一页\" );\n  hist.push_back ( \"第二页\" );\n  hist.pop_back ( );\n  std::println ( \"退回到 {} ，还剩 {} 页\" , hist.back ( ) , hist.size ( ) );\n\n  if ( ! hist.empty ( ) ) std::println ( \"现在顶上是 {}\" , hist.back ( ) );\n  // 盘子只能从上面拿，先放的反而最后出来\n  return 0;\n}\n"
+    ]
+  }
+}

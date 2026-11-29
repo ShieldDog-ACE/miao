@@ -1,0 +1,55 @@
+{
+  "cid": "m202",
+  "note": "BFS 求最短路：dist 初值 -1、起点 0、发现新点才写加一，任务要求的 0-3 双向边单独占一半分。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写两件起手的事：开一个 4 个格子的 dist 数组，全部先填 -1；再把起点的距离写成 0。",
+      "acceptRegex": ["std::vector\\s*<\\s*int\\s*>\\s+\\w+\\s*\\(\\s*4\\s*,\\s*-1\\s*\\)", "\\w+\\[\\s*0\\s*\\]\\s*=\\s*0"],
+      "sample": "std::vector<int> dist(4, -1);\ndist[0] = 0;",
+      "why": "-1 同时表示没访问和走不到，0 只留给起点自己；初值写 0 会让程序以为每个点都来过了。",
+      "score": 20
+    },
+    {
+      "stem": "开一个装 int 的队列，把起点 0 排进去。",
+      "acceptRegex": ["std::queue\\s*<\\s*int\\s*>\\s+\\w+", "\\.push\\s*\\(\\s*0\\s*\\)"],
+      "sample": "std::queue<int> q;\nq.push(0);",
+      "why": "BFS 的次序全靠队列维持，起点不入队，后面一圈都转不起来。",
+      "score": 15
+    },
+    {
+      "stem": "发现新点的三件事：判断邻居的距离还是 -1，把它的距离写成当前点加一，再把它排进队列。",
+      "acceptRegex": ["\\w+\\[\\w+\\]\\s*==\\s*-1", "\\w+\\[\\w+\\]\\s*=\\s*\\w+\\[\\w+\\]\\s*\\+\\s*1", "\\.push\\s*\\(\\s*\\w+\\s*\\)"],
+      "sample": "if (dist[v] == -1) { dist[v] = dist[u] + 1; q.push(v); }",
+      "why": "只有第一次碰到才写距离；已经有数的邻居早被更近的水淹过，直接跳过。",
+      "score": 15
+    },
+    {
+      "stem": "任务第 1 条：把 0 和 3 用 push_back 互相加进名单，两条方向都要写全。",
+      "acceptRegex": ["\\w+\\[\\s*0\\s*\\]\\.push_back\\s*\\(\\s*3\\s*\\)", "\\w+\\[\\s*3\\s*\\]\\.push_back\\s*\\(\\s*0\\s*\\)"],
+      "sample": "adj[0].push_back(3);\nadj[3].push_back(0);",
+      "why": "补上这条近路后，本机实测 dist 从 0 1 2 3 变成 0 1 2 1，3 从三步缩到一步。",
+      "coversTask": 1,
+      "score": 50
+    }
+  ],
+  "notes": [
+    "无向边要两头各记一笔，push_back 把新编号排在名单末尾。",
+    "vector 用圆括号加两个参数可以一次开出固定长度并填好初值。",
+    "队列的 front 只看队头，pop 才把它拿掉，两个动作成对写。",
+    "距离数组的下标就是点的编号，dist[3] 读作 3 号点离起点几步。",
+    "std::print 打完不换行，一行念完用 std::println 收尾。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\n#include <queue>\n\nint main() {\n    std::vector<std::vector<int>> adj = {{1},{0,2},{1,3},{2}};\n    adj[0].push_back(3);\n    adj[3].push_back(0);\n    std::vector<int> dist(4, -1);\n    std::queue<int> q;\n    dist[0] = 0;\n    q.push(0);\n    while (!q.empty()) {\n        int u = q.front(); q.pop();\n        for (int v : adj[u]) if (dist[v] == -1) { dist[v] = dist[u] + 1; q.push(v); }\n    }\n    for (int x : dist) std::print(\"{} \", x);\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <vector>\n#include <queue>\n\nint main() {\n    std::vector<std::vector<int>> adj = {{1},{0,2},{1,3},{2}};\n    std::vector<int> dist(4, -1);\n    std::queue<int> q;\n    dist[0] = 0;\n    q.push(0);\n    while (!q.empty()) {\n        int u = q.front(); q.pop();\n        for (int v : adj[u]) if (dist[v] == -1) { dist[v] = dist[u] + 1; q.push(v); }\n    }\n    for (int x : dist) std::print(\"{} \", x);\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <vector>\n# include <queue>\n\nint main ()\n{\n  std::vector<std::vector<int>> g = {{1}, {0, 2}, {1, 3}, {2}};\n  g[0].push_back (3);\n  g[3].push_back (0);\n  std::vector<int> d (4, -1);\n  std::queue<int> line;\n  d[0] = 0;\n  line.push (0);\n  while (!line.empty ())\n  {\n    int u = line.front (); line.pop ();\n    for (int v : g[u]) if (d[v] == -1) { d[v] = d[u] + 1; line.push (v); }\n  }\n  for (int x : d) std::print (\"{} \", x);\n  std::println (\"\");\n  return 0;\n}\n"
+    ]
+  }
+}

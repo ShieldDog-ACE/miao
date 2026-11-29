@@ -1,0 +1,79 @@
+{
+  "cid": "m189",
+  "note": "队列这课抓三个词：push_back 排队、front 看队首、erase 从头出队；任务 1 拆成加两位同学和报 size，任务 2 的代价写进 buffer 注释。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行：开一个装字符串的 vector 当队伍，变量名自己起。",
+      "acceptRegex": ["std\\s*::\\s*vector\\s*<\\s*std\\s*::\\s*string\\s*>\\s+\\w+"],
+      "sample": "std::vector<std::string> line;",
+      "why": "队伍就是一排名字，装字符串的 vector 刚好；第一个元素永远是等得最久的那个。",
+      "score": 15
+    },
+    {
+      "stem": "任务第 1 条前半：再来 2 个同学排队，写两次 push_back 把他们加进同一个队伍。",
+      "acceptRegex": [
+        "\\.\\s*push_back\\s*\\(\\s*\"[^\"]+\"\\s*\\)[\\s\\S]{0,160}?\\.\\s*push_back\\s*\\(\\s*\"[^\"]+\"\\s*\\)"
+      ],
+      "sample": "line.push_back(\"小美\");\nline.push_back(\"小强\");",
+      "why": "push_back 把人加到末尾，等于站到队尾；队首一点不受影响。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "任务第 1 条后半：把队首和队伍人数打印出来，front 和 size 都要用上。",
+      "acceptRegex": [
+        "\\.\\s*front\\s*\\(\\s*\\)",
+        "\\.\\s*size\\s*\\(\\s*\\)",
+        "std::println"
+      ],
+      "sample": "std::println(\"队首 {}，队伍 {} 人\", line.front(), line.size());",
+      "why": "front 看的是第 0 格，size 报的是整条队伍的人数，含队首本人。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "让队首走人：用 erase 配 begin 删掉第一格，后面的人自动前移。",
+      "acceptRegex": ["\\.\\s*erase\\s*\\(\\s*\\w+\\s*\\.\\s*begin\\s*\\(\\s*\\)\\s*\\)"],
+      "sample": "line.erase(line.begin());",
+      "why": "erase 要的是位置不是序号，队首的位置写 begin；删完第一格，第二个人就变成队首。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "任务第 2 条：留一行注释，写下 erase 从头删人为什么慢（至少四个字）。",
+      "acceptRegex": ["//[^\\n]{4,}"],
+      "sample": "// erase 删第一格要把后面所有人整体往前挪",
+      "why": "这句只判你写了注释；关键是知道每次出队都要搬动后面所有人，队伍越长越费。",
+      "coversTask": 2,
+      "score": 10,
+      "acceptOn": "buffer"
+    },
+    {
+      "stem": "叫队首之前先问队伍空不空：用感叹号加 empty 写出判断。",
+      "acceptRegex": ["if\\s*\\(\\s*!\\s*\\w+\\s*\\.\\s*empty\\s*\\(\\s*\\)\\s*\\)"],
+      "sample": "if (!line.empty()) std::println(\"队首 {}\", line.front());",
+      "why": "空 vector 上取 front 没有任何保证，本机实测当场崩；先判空再叫号。",
+      "score": 15
+    }
+  ],
+  "notes": [
+    "队列开两个口：新来的从队尾进，打饭的从队首走，先来的先被服务。",
+    "vector 当队列的三个动作是 push_back 排队、front 看队首、erase 配 begin 出队。",
+    "erase 删除第一格之后，后面的人整体前移一格，第二个人自动变成新的队首。",
+    "erase 从头删人要把后面所有人搬一遍，队伍越长越慢，这正是下一篇要治的毛病。",
+    "std::queue 的接口是 push、front、pop，它不给下标也不给遍历，pop 只送人不交名字。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <string>\n#include <vector>\n\nint main() {\n    std::vector<std::string> line{\"小明\", \"小红\"};\n    line.push_back(\"小美\");\n    line.push_back(\"小强\");\n    std::println(\"队首 {}，队伍 {} 人\", line.front(), line.size());\n    line.erase(line.begin());\n    std::println(\"走一个后队首 {}，还剩 {} 人\", line.front(), line.size());\n    if (!line.empty()) std::println(\"队首前面还等 {} 人\", line.size() - 1);\n    // erase 删第一格要把后面所有人整体往前挪\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <vector>\n#include <string>\nint main() {\n    std::vector<std::string> line;\n    line.push_back(\"小明\");\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <string>\n# include <vector>\n\nint main ( )\n{\n  std::vector < std::string > queue ;\n  queue . push_back ( \"甲\" ) ;\n  queue . push_back ( \"乙\" ) ;\n  queue . push_back ( \"丙\" ) ;\n  queue . push_back ( \"丁\" ) ;\n  std::println ( \"队首 {} 队伍 {} 人\" , queue . front ( ) , queue . size ( ) ) ;\n  queue . erase ( queue . begin ( ) ) ;\n  std::println ( \"现在队首 {} 还剩 {} 人\" , queue . front ( ) , queue . size ( ) ) ;\n  if ( ! queue.empty ( ) ) std::println ( \"队首前面等 {} 人\" , queue . size ( ) - 1 ) ;\n  // 每次从头删人都得把剩下的全部往前搬\n  return 0 ;\n}\n"
+    ]
+  }
+}

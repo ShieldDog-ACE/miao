@@ -1,0 +1,65 @@
+{
+  "cid": "m208",
+  "note": "并查集数圈子这课：铺表、find 问到顶、p[find(a)]=find(b) 合并、任务要的 4-5 那条、最后数群主并打印，五条刚好把一节课的动手链路串起来。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写两行：先开一张装上级的 vector，六个格子，再用循环把每个格子的初值填成它自己的下标。",
+      "acceptRegex": ["std::vector\\s*<\\s*int\\s*>\\s+\\w+\\s*\\(\\s*6\\s*\\)", "for\\s*\\(\\s*int\\s+\\w+\\s*=\\s*0[^;]*;[^;]*;[^)]*\\)[^\\n]*\\[\\s*\\w+\\s*\\]\\s*=\\s*\\w+"],
+      "sample": "std::vector<int> p(6);\nfor (int i = 0; i < 6; ++i) p[i] = i;",
+      "why": "初值填成自己是整节课的地基：每个人都先当自己的群主，后面合并才有得改。忘了这一步，六个格子全是 0，所有人一开始就被算成一团。",
+      "score": 20
+    },
+    {
+      "stem": "写一行循环：只要某个格子里的上级不是它自己，就让下标沿着上级往上跳一格，直到站到群主身上。",
+      "acceptRegex": ["while\\s*\\(\\s*\\w+\\s*\\[\\s*\\w+\\s*\\]\\s*!=\\s*\\w+\\s*\\)"],
+      "sample": "while (p[x] != x) x = p[x];",
+      "why": "上级表是一串箭头，find 就是顺着箭头往上爬；爬不动的那一刻停在的就是群主。本课先不压缩，链子有几格就爬几格。",
+      "score": 20
+    },
+    {
+      "stem": "写一行合并：把前一个人所在团的群主，挂到后一个人所在团的群主底下，两头都得先问到顶。",
+      "acceptRegex": ["\\w+\\s*\\[\\s*\\w+\\s*\\(\\s*\\w+\\s*\\)\\s*\\]\\s*=\\s*\\w+\\s*\\(\\s*\\w+\\s*\\)"],
+      "sample": "p[find(0)] = find(1);",
+      "why": "合并改的对象必须是群主而不是随便一个成员：只改中间人的上级，它底下挂着的人原地不动，一团人就从中间断开了。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "任务第 1 条：把 4 和 5 这对关系并进去，4 那团的群主认 5 当上级。",
+      "acceptRegex": ["\\[\\s*\\w+\\s*\\(\\s*4\\s*\\)\\s*\\]\\s*=\\s*\\w+\\s*\\(\\s*5\\s*\\)"],
+      "sample": "p[find(4)] = find(5);",
+      "why": "加上这条之后本机实测圈子数从 3 掉到 2，群主表变成 2 2 2 5 5 5：3 的群主不再是自己，跟着 4 一起归到 5 底下。",
+      "coversTask": 1,
+      "score": 25
+    },
+    {
+      "stem": "写一段：走一遍所有人的编号，谁的群主还是自己就给计数器加一，最后把圈子数打印出来。",
+      "acceptRegex": ["for\\s*\\(\\s*int\\s+\\w+\\s*=\\s*0", "\\w+\\s*\\(\\s*\\w+\\s*\\)\\s*==\\s*\\w+\\s*\\)", "std::println"],
+      "sample": "for (int i = 0; i < 6; ++i) if (find(i) == i) ++cnt;\nstd::println(\"圈子数 {}\", cnt);",
+      "why": "圈子数就是群主个数，所以判断的是「问到顶之后是不是自己」，不是「格子里的数是不是自己的下标」这种只看一眼的写法。",
+      "coversTask": 1,
+      "score": 15
+    }
+  ],
+  "notes": [
+    "并查集的形象说法是找群主：每个格子记着自己的上级，顺着上级一路问到顶，停在的那个就是群主。",
+    "合并只能改群主：把一团的群主挂到另一团的群主底下，一次合并只少一个圈。",
+    "铺表时 p[i] 的初值必须是 i，每个人都先当自己的群主，否则一开始就全挤在一团。",
+    "同一条关系被并好几次没关系，两个群主本来就一样，改完数字不动，这叫不怕重复边。",
+    "数圈子可以最后走一遍数群主，也可以在合并时开局记总人数、每并一次减一，两条路结果一致。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\n\nint main() {\n    std::vector<int> p(6);\n    for (int i = 0; i < 6; ++i) p[i] = i;\n    auto find = [&](int x) { while (p[x] != x) x = p[x]; return x; };\n    p[find(0)] = find(1);\n    p[find(1)] = find(2);\n    p[find(3)] = find(4);\n    p[find(4)] = find(5);\n    int cnt = 0;\n    for (int i = 0; i < 6; ++i) if (find(i) == i) ++cnt;\n    std::println(\"圈子数 {}\", cnt);\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <vector>\n\nint main() {\n    std::vector<int> p(6);\n    p[0] = 1;\n    std::println(\"圈子数 {}\", 3);\n    return 0;\n}\n",
+      "#include <print>\n#include <vector>\n\nint main() {\n    std::vector<int> p(6);\n    for (int i = 0; i < 6; ++i) p[i] = i;\n    auto find = [&](int x) { while (p[x] != x) x = p[x]; return x; };\n    p[0] = 1;\n    p[3] = 4;\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <vector>\n\nint main ()\n{\n  std::vector<int> par ( 6 ) ;\n  for (int k = 0 ; k < 6 ; k ++) par [ k ] = k ;\n  auto find = [&] (int x) { while ( par [ x ] != x ) x = par [ x ] ; return x ; } ;\n  par [ find ( 0 ) ] = find ( 1 ) ;\n  par [ find ( 1 ) ] = find ( 2 ) ;\n  par [ find ( 3 ) ] = find ( 4 ) ;\n  par [ find ( 4 ) ] = find ( 5 ) ;\n  int n = 0 ;\n  for (int k = 0 ; k < 6 ; k ++) if ( find ( k ) == k ) ++n ;\n  std::println ( \"圈子数 {}\" , n ) ;\n  return 0 ;\n}\n"
+    ]
+  }
+}

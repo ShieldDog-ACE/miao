@@ -1,0 +1,69 @@
+{
+  "cid": "m194",
+  "title": "第 194 课考试 · 给 b 加一个左孩子 d",
+  "task": "任务题目：搭一棵二叉树 —— 定义节点结构，建 a、b、c、d 四个节点并连好线，最后把 d 挂成 b 的左孩子，顺着 b 的左指针把 d 的值打出来。",
+  "hint": "卡住了先回看正文「演示 1」和「演示 2」：点号取节点自己的成员，箭头顺着指针取过去，那两段把两种符号分得很清楚。",
+  "note": "这课只有一条任务，五条条件就按「定义结构、建节点、连根、挂 d、打印」这条建树顺序一段一段判，每段一个动作。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一个 struct Node，成员包括 int val、Node* left、Node* right。",
+      "acceptRegex": ["struct\\s+Node\\s*\\{", "Node\\s*\\*\\s*left", "Node\\s*\\*\\s*right"],
+      "sample": "struct Node {\n    int val;\n    Node* left = nullptr;\n    Node* right = nullptr;\n};",
+      "why": "二叉树一个节点就是三格：自己存的值，加两个指向孩子的地址，缺的那边留空指针。",
+      "coversTask": 1,
+      "score": 10
+    },
+    {
+      "stem": "建四个节点：a 的值 1、b 的值 2、c 的值 3、d 的值 4。",
+      "acceptRegex": ["\\ba\\s*\\{\\s*1\\s*\\}", "\\bb\\s*\\{\\s*2\\s*\\}", "\\bc\\s*\\{\\s*3\\s*\\}", "\\bd\\s*\\{\\s*4\\s*\\}"],
+      "sample": "Node a{1}, b{2}, c{3}, d{4};",
+      "why": "花括号里的数直接进了 val，四个节点都是普通局部变量，建完还没互相认识。",
+      "coversTask": 1,
+      "score": 15
+    },
+    {
+      "stem": "把 b 连成 a 的左孩子，把 c 连成 a 的右孩子。",
+      "acceptRegex": ["a\\s*\\.\\s*left\\s*=\\s*&\\s*b", "a\\s*\\.\\s*right\\s*=\\s*&\\s*c"],
+      "sample": "a.left = &b;\na.right = &c;",
+      "why": "连线就是存地址：把 b 的地址放进 a 的 left，把 c 的地址放进 a 的 right，根就有了两个孩子。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "把 d 挂成 b 的左孩子。",
+      "acceptRegex": ["b\\s*\\.\\s*left\\s*=\\s*&\\s*d"],
+      "sample": "b.left = &d;",
+      "why": "这一步就是任务本身：d 的地址存进 b 的 left，b 从此不再是叶子，整棵树多出一层。",
+      "coversTask": 1,
+      "score": 25
+    },
+    {
+      "stem": "打一行：顺着 b 的左指针取到 d，把它的 val 打印出来。",
+      "acceptRegex": ["std\\s*::\\s*println\\s*\\([^;]*b\\s*\\.\\s*left\\s*->\\s*val"],
+      "sample": "std::println(\"d 的值 {}\", b.left->val);",
+      "why": "b.left 是地址，要用箭头往那个节点里取 val；路径读作先到 b、再顺着 left 到 d、最后取 d 的值，输出是 4。",
+      "coversTask": 1,
+      "score": 30
+    }
+  ],
+  "notes": [
+    "二叉树的每个节点最多两个孩子，缺一边是常态，缺的那边指针留 nullptr。",
+    "节点本身用点号取成员，指针后面用箭头取成员，两种符号不能混。",
+    "连线就是把孩子的地址存进父节点的 left 或 right，取孩子就顺着指针走过去。",
+    "空指针直接取成员会让程序段错误崩掉，取之前先跟 nullptr 比一比。",
+    "数节点用递归最省事：空节点算 0，否则自己加左边加右边。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\nstruct Node {\n    int val;\n    Node* left = nullptr;\n    Node* right = nullptr;\n};\nint main() {\n    Node a{1}, b{2}, c{3}, d{4};\n    a.left = &b;\n    a.right = &c;\n    b.left = &d;\n    std::println(\"根 {}\", a.val);\n    std::println(\"d 的值 {}\", b.left->val);\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\nstruct Node {\n    int val;\n    Node* left = nullptr;\n    Node* right = nullptr;\n};\nint main() {\n    Node a{1}, b{2}, c{3}, d{4};\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\nstruct  Node\n{\n  int  val ;\n  Node * left = nullptr ;\n  Node * right = nullptr ;\n} ;\n\nint main ( )\n{\n  Node  a { 1 } ,  b { 2 } ,  c { 3 } ,  d { 4 } ;\n  a . left  = & b ;\n  a . right = & c ;\n  b . left  = & d ;\n  std::println ( \"根 {}\" , a . val ) ;\n  std::println ( \"d 是 {}\" , b . left -> val ) ;\n  return 0 ;\n}\n"
+    ]
+  }
+}

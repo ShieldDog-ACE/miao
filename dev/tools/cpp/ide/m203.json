@@ -1,0 +1,62 @@
+{
+  "cid": "m203",
+  "note": "拓扑排序：入度表、零入度入队、砍边减到零再入队，任务要求的循环依赖表单独占一半分。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行：开一张 5 个点的有向邻接表。",
+      "acceptRegex": ["std::vector\\s*<\\s*std::vector\\s*<\\s*int\\s*>\\s*>\\s+\\w+"],
+      "sample": "std::vector<std::vector<int>> adj = {{1,2},{3},{3},{4},{}};",
+      "why": "有向边只在起点那一侧记一笔，和无向图两头都写不一样。",
+      "score": 10
+    },
+    {
+      "stem": "写两行：开一个 5 格的入度数组，初值全是 0；再遍历每条边，把终点的入度加一。",
+      "acceptRegex": ["std::vector\\s*<\\s*int\\s*>\\s+\\w+\\s*\\(\\s*5\\s*,\\s*0\\s*\\)", "\\+\\+\\s*\\w+\\[\\s*\\w+\\s*\\]"],
+      "sample": "std::vector<int> indeg(5, 0);\nfor (auto& es : adj) for (int v : es) ++indeg[v];",
+      "why": "入度就是有几条边指着这个点；只加终点、不加起点，数出来的才是先修课数量。",
+      "score": 15
+    },
+    {
+      "stem": "把入度为零的点先放进队列：写一个数着 0 到 4 的循环，遇到入度为零就入队。",
+      "acceptRegex": ["if\\s*\\(\\s*!\\s*\\w+\\[\\w+\\]\\s*\\)", "\\.push\\s*\\(\\s*\\w+\\s*\\)"],
+      "sample": "for (int i = 0; i < 5; ++i) if (!indeg[i]) q.push(i);",
+      "why": "入度为零表示先修课已经全上完，可以立刻上场；它们就是排课的起点。",
+      "score": 15
+    },
+    {
+      "stem": "砍边那一步：邻居的入度先自减，减到零才把它排进队列。",
+      "acceptRegex": ["--\\s*\\w+\\[\\s*\\w+\\s*\\]", "\\.push\\s*\\(\\s*\\w+\\s*\\)"],
+      "sample": "for (int v : adj[u]) if (--indeg[v] == 0) q.push(v);",
+      "why": "先减再问，才能抓住刚刚归零的那一下；先问后减会永远错过。",
+      "score": 10
+    },
+    {
+      "stem": "任务第 1 条：把邻接表换成任务里那组循环依赖，依次是 2、2、3、4、0，用花括号写全。",
+      "acceptRegex": ["\\{\\s*2\\s*\\}\\s*,\\s*\\{\\s*2\\s*\\}\\s*,\\s*\\{\\s*3\\s*\\}\\s*,\\s*\\{\\s*4\\s*\\}\\s*,\\s*\\{\\s*0\\s*\\}"],
+      "sample": "std::vector<std::vector<int>> adj = {{2},{2},{3},{4},{0}};",
+      "why": "0 等 2、2 等 3、3 等 4、4 又等 0，整圈互等；本机实测只打印一个 1，其余四个一个都出不来。",
+      "coversTask": 1,
+      "score": 50
+    }
+  ],
+  "notes": [
+    "入度就是有多少条边指着这个点，入度为零表示没有先修课拦着。",
+    "有向边只记一笔，从谁出发就在谁的名单里追加终点。",
+    "queue 的 push 排到队尾，front 看队头，pop 拿掉队头。",
+    "自减写在 if 里可以一步完成减一和判断，读起来也紧凑。",
+    "拓扑序不唯一，只要每条边都从左指向右就是合法答案。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\n#include <queue>\n\nint main() {\n    std::vector<std::vector<int>> adj = {{2},{2},{3},{4},{0}};\n    std::vector<int> indeg(5, 0);\n    for (auto& es : adj) for (int v : es) ++indeg[v];\n    std::queue<int> q;\n    for (int i = 0; i < 5; ++i) if (!indeg[i]) q.push(i);\n    while (!q.empty()) {\n        int u = q.front(); q.pop();\n        std::print(\"{} \", u);\n        for (int v : adj[u]) if (--indeg[v] == 0) q.push(v);\n    }\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <vector>\n#include <queue>\n\nint main() {\n    std::vector<std::vector<int>> adj = {{1,2},{3},{3},{4},{}};\n    std::vector<int> indeg(5, 0);\n    for (auto& es : adj) for (int v : es) ++indeg[v];\n    std::queue<int> q;\n    for (int i = 0; i < 5; ++i) if (!indeg[i]) q.push(i);\n    while (!q.empty()) {\n        int u = q.front(); q.pop();\n        std::print(\"{} \", u);\n        for (int v : adj[u]) if (--indeg[v] == 0) q.push(v);\n    }\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <vector>\n# include <queue>\n\nint main ()\n{\n  std::vector<std::vector<int>> g = {{2}, {2}, {3}, {4}, {0}};\n  std::vector<int> deg (5, 0);\n  for (auto& es : g) for (int v : es) ++deg[v];\n  std::queue<int> todo;\n  for (int i = 0; i < 5; ++ i) if (!deg[i]) todo.push (i);\n  while (!todo.empty ())\n  {\n    int u = todo.front (); todo.pop ();\n    std::print (\"{} \", u);\n    for (int v : g[u]) if (--deg[v] == 0) todo.push (v);\n  }\n  std::println (\"\");\n  return 0;\n}\n"
+    ]
+  }
+}

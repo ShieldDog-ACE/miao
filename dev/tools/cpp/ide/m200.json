@@ -1,0 +1,62 @@
+{
+  "cid": "m200",
+  "note": "DFS 这课：建表、写递归盖章、任务要求的链 0-1-2-3、vis 初值和起跑收尾，旧知识点压成 5 条 notes。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行：开一个装 vector 的 vector 当邻接表，先给 4 个点各挂一张空名单。",
+      "acceptRegex": ["std::vector\\s*<\\s*std::vector\\s*<\\s*int\\s*>\\s*>\\s+\\w+\\s*\\(\\s*4\\s*\\)"],
+      "sample": "std::vector<std::vector<int>> adj(4);",
+      "why": "外层开 4 个格子就是 4 个点，每格自带一张空名单；具体谁连着谁还要往里记。",
+      "score": 15
+    },
+    {
+      "stem": "写一个递归的 dfs：进门先给当前点盖章，打印编号，再用范围 for 走名单，没盖过章就递归进去。",
+      "acceptRegex": ["void\\s+dfs\\s*\\(\\s*int\\s+\\w+\\s*\\)", "\\w+\\[\\w+\\]\\s*=\\s*true", "for\\s*\\(\\s*int\\s+\\w+\\s*:\\s*\\w+\\[", "dfs\\s*\\("],
+      "sample": "void dfs(int u) {\n    vis[u] = true;\n    std::print(\"{} \", u);\n    for (int v : adj[u]) if (!vis[v]) dfs(v);\n}",
+      "why": "盖章、打印、遍历邻居、递归这四步缺一不可；章要在进门第一行就盖，才挡得住回头路。",
+      "score": 15
+    },
+    {
+      "stem": "任务第 1 条：把邻接表改成一条链 0-1-2-3，每个点的名单用花括号一次写好，两头都要录进去。",
+      "acceptRegex": ["\\w+\\[\\s*0\\s*\\]\\s*=\\s*\\{\\s*1\\s*\\}", "\\w+\\[\\s*1\\s*\\]\\s*=\\s*\\{\\s*0\\s*,\\s*2\\s*\\}", "\\w+\\[\\s*2\\s*\\]\\s*=\\s*\\{\\s*1\\s*,\\s*3\\s*\\}", "\\w+\\[\\s*3\\s*\\]\\s*=\\s*\\{\\s*2\\s*\\}"],
+      "sample": "adj[0] = {1};\nadj[1] = {0, 2};\nadj[2] = {1, 3};\nadj[3] = {2};",
+      "why": "链上每个中间点都连着前后两个，只有两头各一个；本机实测按这个顺序 dfs 打出 0 1 2 3。",
+      "coversTask": 1,
+      "score": 50
+    },
+    {
+      "stem": "写一行：开一个和点数一样长的 bool 数组当印章，4 个点初始全是没来过。",
+      "acceptRegex": ["std::vector\\s*<\\s*bool\\s*>\\s+\\w+\\s*\\(\\s*4\\s*,\\s*false\\s*\\)"],
+      "sample": "std::vector<bool> vis(4, false);",
+      "why": "初值必须是 false，表示 4 个点都还没访问；写成 true 就等于每个点都提前盖了章。",
+      "score": 10
+    },
+    {
+      "stem": "收尾两行：从 0 号点起跑，跑完打印一个空行换行。",
+      "acceptRegex": ["dfs\\s*\\(\\s*0\\s*\\)", "std::println\\s*\\(\\s*\"\"\\s*\\)"],
+      "sample": "dfs(0);\nstd::println(\"\");",
+      "why": "只从一个起点出发，打印完用一条空的 println 收尾，输出才不会粘在命令提示符后面。",
+      "score": 10
+    }
+  ],
+  "notes": [
+    "vector 套 vector 就是外层每格再挂一张名单，adj[i] 本身就是一只装 int 的 vector。",
+    "std::vector<bool> vis(4, false) 一次开出 4 个 false，下标就是点的编号。",
+    "范围 for 写成 for (int v : adj[u])，它会顺着名单从头走到尾。",
+    "递归函数里调用自己之前，先把当前点标成已访问，才不会在环上打转。",
+    "std::print 不换行，std::println 换行，一行凑齐了再用它收尾。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\n\nstd::vector<std::vector<int>> adj(4);\nstd::vector<bool> vis(4, false);\n\nvoid dfs(int u) {\n    vis[u] = true;\n    std::print(\"{} \", u);\n    for (int v : adj[u]) if (!vis[v]) dfs(v);\n}\n\nint main() {\n    adj[0] = {1};\n    adj[1] = {0, 2};\n    adj[2] = {1, 3};\n    adj[3] = {2};\n    dfs(0);\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <vector>\n\nstd::vector<std::vector<int>> adj(4);\nstd::vector<bool> vis(4, false);\n\nvoid dfs(int u) {\n    vis[u] = true;\n    std::print(\"{} \", u);\n    for (int v : adj[u]) if (!vis[v]) dfs(v);\n}\n\nint main() {\n    adj[0] = {1};\n    adj[1] = {0, 2};\n    adj[2] = {1};\n    dfs(0);\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <vector>\n\nstd::vector<std::vector<int>> g (4);\nstd::vector<bool> seen (4, false);\n\nvoid dfs ( int node )\n{\n  seen[node] = true;\n  std::print (\"{} \", node);\n  for (int v : g[node]) if (!seen[v]) dfs (v);\n}\n\nint main ()\n{\n  g[0] = {1}; g[1] = {0, 2};\n  g[2] = {1, 3}; g[3] = {2};\n  dfs (0);\n  std::println (\"\");\n  return 0;\n}\n"
+    ]
+  }
+}

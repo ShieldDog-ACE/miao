@@ -1,0 +1,72 @@
+{
+  "cid": "m207",
+  "note": "合并这课就抓四步：两个 find 求头儿、同头儿返 false、动头儿指针、返 true；任务那问落在一连两次 unite(0,1) 上，三个条件合起来 60 分盖住它。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一个函数：名字叫 unite，返回 bool，收下 parent 和两个人。",
+      "acceptRegex": ["bool\\s+unite\\s*\\("],
+      "sample": "bool unite(vi& p, int a, int b) {",
+      "why": "返回值要用来区分这次到底并成了没有，所以用 bool，而不是 void。",
+      "score": 15
+    },
+    {
+      "stem": "在 unite 开头写一行：分别求出 a 和 b 两个人各自的头儿。",
+      "acceptRegex": ["find\\s*\\([^;\\n]*\\)\\s*,\\s*\\w+\\s*=\\s*find\\s*\\("],
+      "sample": "int ra = find(p, a), rb = find(p, b);",
+      "why": "后面只跟两个头儿打交道，不能拿普通成员开刀；先算出来再动指针，否则改过的路会把判断带偏。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "写一行：两个头儿相同的时候直接返回 false，指针一格都不改。",
+      "acceptRegex": ["if\\s*\\([^)]*==[^)]*\\)\\s*return\\s+false"],
+      "sample": "if (ra == rb) return false;",
+      "why": "两个头儿相同说明本来就是一伙，再并一次没有意义；返回 false 是正常回答，不是出错。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "写一行：把 b 那个头儿的上级改成 a 那个头儿。",
+      "acceptRegex": ["\\w+\\s*\\[\\s*\\w+\\s*\\]\\s*=\\s*\\w+\\s*;"],
+      "sample": "p[rb] = ra;",
+      "why": "改的是头儿而不是 b 本人，整棵树才会跟着挂过去；改普通成员只是把一个人挖走。",
+      "score": 15
+    },
+    {
+      "stem": "写一行：并成之后返回 true。",
+      "acceptRegex": ["return\\s+true"],
+      "sample": "return true;",
+      "why": "true 的意思是原本两伙、这次真的并成了一伙；同伙再并返回 false，两者正好相反。",
+      "score": 10
+    },
+    {
+      "stem": "任务第 1 条：连着调用两次 unite，两次都传 0 和 1，看第二次返回什么。",
+      "acceptRegex": ["unite\\s*\\(\\s*\\w+\\s*,\\s*0\\s*,\\s*1\\s*\\)[\\s\\S]*unite\\s*\\(\\s*\\w+\\s*,\\s*0\\s*,\\s*1\\s*\\)"],
+      "sample": "unite(p, 0, 1);\nstd::println(\"{}\", unite(p, 0, 1));",
+      "why": "第一次两头儿不同返回 true，第二次两头儿都是 0 返回 false；parent 从 0 1 2 3 4 变成 0 0 1 3 4。",
+      "coversTask": 1,
+      "score": 20
+    }
+  ],
+  "notes": [
+    "unite 先对两个人各做一次 find，拿到两个头儿再决定要不要动指针。",
+    "两个头儿相同说明本来就是一伙，直接返回 false，一格都不用改。",
+    "头儿不同才把 b 那头儿的 parent 改成 a 的头儿，然后返回 true。",
+    "unite 返回 true 表示这次真的把两伙并成了一伙，不是调用成功的意思。",
+    "先改指针再 find 会让判断乱掉，两个头儿算出来之前不要碰 parent。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\nusing vi = std::vector<int>;\nint find(vi& p, int x) { return p[x] == x ? x : p[x] = find(p, p[x]); }\nbool unite(vi& p, int a, int b) {\n    int ra = find(p, a), rb = find(p, b);\n    if (ra == rb) return false;\n    p[rb] = ra;\n    return true;\n}\nint main() {\n    vi p = {0, 1, 2, 3, 4};\n    unite(p, 0, 1);\n    std::println(\"{}\", unite(p, 0, 1));\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\n#include <vector>\nusing vi = std::vector<int>;\nint find(vi& p, int x) { return p[x] == x ? x : p[x] = find(p, p[x]); }\nbool unite(vi& p, int a, int b) {\n    int ra = find(p, a), rb = find(p, b);\n    p[rb] = ra;\n}\nint main() {\n    vi p = {0, 1, 2, 3, 4};\n    std::println(\"{}\", unite(p, 0, 1));\n}\n",
+      "#include <print>\n#include <vector>\nvoid unite(std::vector<int>& p, int a, int b) {\n    p[a] = b;\n}\nint main() {\n    std::vector<int> p = {0, 1, 2, 3, 4};\n    unite(p, 0, 1);\n    std::println(\"{}\", p[0]);\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <vector>\n\nusing vi = std::vector < int > ;\n\nint find ( vi & par , int node ) { return par [ node ] == node ? node : par [ node ] = find ( par , par [ node ] ) ; }\n\nbool unite ( vi & par , int x1 , int x2 )\n{\n    int r1 = find ( par , x1 ) , r2 = find ( par , x2 ) ;\n    if ( r1 == r2 ) return false ;\n    par [ r2 ] = r1 ;\n    return true ;\n}\n\nint main ( )\n{\n    vi par = { 0 , 1 , 2 , 3 , 4 } ;\n    unite ( par , 0 , 1 ) ;\n    std::println ( \"{}\" , unite ( par , 0 , 1 ) ) ;\n}\n"
+    ]
+  }
+}

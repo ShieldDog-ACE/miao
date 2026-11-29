@@ -1,0 +1,72 @@
+{
+  "cid": "m190",
+  "note": "循环队列抓两支笔：入队往 (head+size)%5 放、出队只挪 head；任务 1 要队尾下标减一取模，任务 2 要两个函数头，假溢出的原因收进 buffer 注释。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行：开一个 5 格、初值全是 0 的 int 数组当跑道，容量直接写进圆括号。",
+      "acceptRegex": ["std\\s*::\\s*vector\\s*<\\s*int\\s*>\\s+\\w+\\s*\\(\\s*5\\s*,\\s*0\\s*\\)"],
+      "sample": "std::vector<int> a(5, 0);",
+      "why": "循环队列用一排固定格子，容量写在建数组那一步，之后反复取模绕圈。",
+      "score": 10
+    },
+    {
+      "stem": "入队放数：用 (head 加 size) 对 5 取模算出空位，放完再把 size 加一。",
+      "acceptRegex": ["\\(\\s*\\w+\\s*\\+\\s*\\w+\\s*\\)\\s*%\\s*5", "\\+\\+\\s*\\w+"],
+      "sample": "a[(head + size) % 5] = x;\n++size;",
+      "why": "走到数组尽头时取模把下标拉回 0，前面空出来的格子立刻能再用。",
+      "score": 20
+    },
+    {
+      "stem": "出队：先把 head 那一格的值取走，再让 head 对 5 取模往后挪一格，并把 size 减一。",
+      "acceptRegex": ["\\w+\\s*=\\s*\\(\\s*\\w+\\s*\\+\\s*1\\s*\\)\\s*%\\s*5", "--\\s*\\w+"],
+      "sample": "head = (head + 1) % 5;\n--size;",
+      "why": "出队不搬人，只把队首记号往右挪一格；走到最后一格再挪就回到 0。",
+      "score": 15
+    },
+    {
+      "stem": "任务第 1 条：算出队尾元素在哪一格并打印，用 head 加 size 减 1 再对 5 取模。",
+      "acceptRegex": ["\\(\\s*\\w+\\s*\\+\\s*\\w+\\s*-\\s*1\\s*\\)\\s*%\\s*5", "println"],
+      "sample": "std::println(\"队尾在 {} 号格\", (head + size - 1) % 5);",
+      "why": "head 加 size 指的是下一个空位，队尾坐在它前一格；减完还可能绕圈，所以还得取模。",
+      "coversTask": 1,
+      "score": 25
+    },
+    {
+      "stem": "任务第 2 条：把入队和出队各包成一个函数，写出 void enqueue 和 int dequeue 两个函数头。",
+      "acceptRegex": ["void\\s+enqueue\\s*\\(", "int\\s+dequeue\\s*\\("],
+      "sample": "void enqueue(std::vector<int>& a, int& head, int& size, int x) {\nint dequeue(std::vector<int>& a, int& head, int& size) {",
+      "why": "包装成函数之后，入队出队各自的取模和加减都收在一处，主程序只管调用。",
+      "coversTask": 2,
+      "score": 20
+    },
+    {
+      "stem": "任务第 2 条：留一行注释，写下假溢出为什么会出现（至少四个字）。",
+      "acceptRegex": ["//[^\\n]{4,}"],
+      "sample": "// 假溢出：前面还有空位，队尾下标却走到了数组尽头",
+      "why": "这句只判你写了注释；关键是明白空位在前面、下标撞到尽头，跟数组满不满无关。",
+      "coversTask": 2,
+      "score": 10,
+      "acceptOn": "buffer"
+    }
+  ],
+  "notes": [
+    "循环队列人不动、记号动：head 记队首下标，size 记人数，队尾位置现算。",
+    "入队放 (head + size) 对容量取模那一格，出队把 head 加 1 再取模，两个动作都不搬人。",
+    "下标走到数组尽头不算越界，取模之后就绕回 0 号格，一排格子首尾相接。",
+    "空和满都可能让队尾与队首重合，所以满不满只看 size 是否等于容量。",
+    "队尾元素在 (head + size - 1) 对容量取模这一格，减一是因为 head 加 size 指下一个空位。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\n\nvoid enqueue(std::vector<int>& a, int& head, int& size, int x) {\n    if (size == 5) return;\n    a[(head + size) % 5] = x;\n    ++size;\n}\n\nint dequeue(std::vector<int>& a, int& head, int& size) {\n    int x = a[head];\n    head = (head + 1) % 5;\n    --size;\n    return x;\n}\n\nint main() {\n    std::vector<int> a(5, 0);\n    int head = 0, size = 0;\n    for (int x : {1, 2, 3, 4}) enqueue(a, head, size, x);\n    enqueue(a, head, size, 5);\n    int first = dequeue(a, head, size);\n    std::println(\"出队 {}，head {} size {}\", first, head, size);\n    std::println(\"队尾在 {} 号格\", (head + size - 1) % 5);\n    // 假溢出：前面还有空位，队尾下标却走到了数组尽头\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <vector>\nint main() {\n    std::vector<int> a(5, 0);\n    int head = 0, size = 0;\n    a[(head + size) % 5] = 1;\n    ++size;\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <vector>\n\nvoid enqueue ( std::vector < int > & buf , int & front , int & cnt , int val )\n{\n  if ( cnt == 5 ) return ;\n  buf [ ( front + cnt ) % 5 ] = val ;\n  ++ cnt ;\n}\n\nint dequeue ( std::vector < int > & buf , int & front , int & cnt )\n{\n  int val = buf [ front ] ;\n  front = ( front + 1 ) % 5 ;\n  -- cnt ;\n  return val ;\n}\n\nint main ( )\n{\n  std::vector < int > buf ( 5 , 0 ) ;\n  int front = 0 , cnt = 0 ;\n  for ( int v : { 1 , 2 , 3 , 4 } ) enqueue ( buf , front , cnt , v ) ;\n  int out = dequeue ( buf , front , cnt ) ;\n  std::println ( \"出队 {} 号，剩 {} 人\" , out , cnt ) ;\n  std::println ( \"队尾在 {} 号格\" , ( front + cnt - 1 ) % 5 ) ;\n  // 空位在前面，下标却顶到了尽头\n  return 0 ;\n}\n"
+    ]
+  }
+}

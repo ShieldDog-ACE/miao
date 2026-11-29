@@ -1,0 +1,73 @@
+{
+  "cid": "m205",
+  "note": "冲突这课考的是形状：外层桶、里层链、先取桶再 push_back、存 14 之后数 2 号桶、再把桶数换成 8；四个条件压在 syllabus 那条任务上，够 50 分。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行：开五个桶，每个桶本身是一条装 int 的链。",
+      "acceptRegex": ["std::vector\\s*<\\s*std::vector\\s*<\\s*int\\s*>\\s*>\\s+\\w+\\s*\\(\\s*5\\s*\\)"],
+      "sample": "std::vector<std::vector<int>> bucket(5);",
+      "why": "外层五个格子是五排挂钩，每个格子自己又是一条链；只开一层装不下同一格的第二个 key。",
+      "score": 15
+    },
+    {
+      "stem": "写一行：先按下标取出那个桶，再把 key 追加到这条链的末尾。",
+      "acceptRegex": ["\\w+\\s*\\[\\s*\\w+\\s*%\\s*5\\s*\\]\\s*\\.\\s*push_back\\s*\\("],
+      "sample": "bucket[key % 5].push_back(key);",
+      "why": "下标要用在里层，key 才挂到某一串上；写成外层 push_back 会把 key 当成第六个桶。",
+      "score": 20
+    },
+    {
+      "stem": "任务第 1 条：把 37、47、14 三个数一起交给那个循环去存。",
+      "acceptRegex": ["\\{\\s*37\\s*,\\s*47\\s*,\\s*14\\s*\\}"],
+      "sample": "for (int key : {37, 47, 14}) bucket[key % 5].push_back(key);",
+      "why": "37 和 47 差 10，5 能整除 10，两个都进 2 号桶；14 对 5 余 4，单独进 4 号桶。",
+      "coversTask": 1,
+      "score": 25
+    },
+    {
+      "stem": "任务第 1 条后半：把 2 号桶的长度打出来，看它到底挂了几条。",
+      "acceptRegex": ["\\w+\\s*\\[\\s*2\\s*\\]\\s*\\.\\s*size\\s*\\("],
+      "sample": "std::println(\"2 号桶 {} 条\", bucket[2].size());",
+      "why": "2 号桶里挂着 37 和 47 两条，长度报 2；这正是挂链和直接覆盖的区别，数据没丢。",
+      "coversTask": 1,
+      "score": 15
+    },
+    {
+      "stem": "任务第 2 条：再开一张八个桶的表，桶数写成 8。",
+      "acceptRegex": ["std::vector\\s*<\\s*std::vector\\s*<\\s*int\\s*>\\s*>\\s+\\w+\\s*\\(\\s*8\\s*\\)"],
+      "sample": "std::vector<std::vector<int>> bucket8(8);",
+      "why": "换成八个桶之后 37 落 5 号、47 落 7 号、14 落 6 号，10 不能被 8 整除，它们就不再同桶。",
+      "coversTask": 1,
+      "score": 15
+    },
+    {
+      "stem": "任务第 2 条后半：用范围 for 顺着某一个桶的那条链走一遍，把里面的 key 拿出来。",
+      "acceptRegex": ["for\\s*\\(\\s*int\\s+\\w+\\s*:\\s*\\w+\\s*\\[\\s*\\w+\\s*\\]\\s*\\)"],
+      "sample": "for (int k : bucket[i]) std::print(\" {}\", k);",
+      "why": "桶里是一条链，范围 for 直接走这条链；链有多长就走几步，空桶一次也不走。",
+      "coversTask": 1,
+      "score": 10
+    }
+  ],
+  "notes": [
+    "桶是外层的每个格子，桶里挂的是一条装 int 的链，同一个下标的 key 都追加到链尾。",
+    "存的时候先按下标取出桶，再对那条链 push_back，顺序反了就会把 key 当成一个新桶。",
+    "37 和 47 相差 10，5 和 10 都能整除 10，所以换桶数之后它们仍然落在同一个桶。",
+    "把桶数改成 8，10 不能被 8 整除，37、47、14 就分到了三个不同的桶里。",
+    "查一个 key 要先算桶号，再顺着那条链逐个比较，链越长查得越慢。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\nint main() {\n    std::vector<std::vector<int>> bucket(5);\n    for (int key : {37, 47, 14}) bucket[key % 5].push_back(key);\n    for (int i = 0; i < 5; ++i) {\n        std::print(\"{} 号桶（{} 条）:\", i, bucket[i].size());\n        for (int k : bucket[i]) std::print(\" {}\", k);\n        std::println(\"\");\n    }\n    std::println(\"2 号桶 {} 条\", bucket[2].size());\n    std::vector<std::vector<int>> bucket8(8);\n    bucket8[37 % 8].push_back(37);\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <vector>\nint main() {\n    std::vector<std::vector<int>> b(5);\n    b[37 % 5].push_back(37);\n    b[47 % 5].push_back(47);\n}\n",
+      "#include <print>\n#include <vector>\nint main() {\n    std::vector<std::vector<int>> b(5);\n    b.push_back({37, 47, 14});\n    std::println(\"{}\", b[0].size());\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <vector>\n\nint main ( )\n{\n    std::vector < std::vector < int > > buck ( 5 ) ;\n    for ( int k : { 37 , 47 , 14 } ) buck [ k % 5 ] . push_back ( k ) ;\n    for ( int idx = 0 ; idx < 5 ; ++ idx )\n    {\n        std::print ( \"{} 号桶（{} 条）:\" , idx , buck [ idx ] . size ( ) ) ;\n        for ( int v : buck [ idx ] ) std::print ( \" {}\" , v ) ;\n        std::println ( \"\" ) ;\n    }\n    std::println ( \"2 号桶 {} 条\" , buck [ 2 ] . size ( ) ) ;\n    std::vector < std::vector < int > > buck8 ( 8 ) ;\n    buck8 [ 37 % 8 ] . push_back ( 37 ) ;\n}\n"
+    ]
+  }
+}

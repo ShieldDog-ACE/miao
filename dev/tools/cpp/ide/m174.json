@@ -1,0 +1,90 @@
+{
+  "cid": "m174",
+  "title": "第 174 课考试 · 动态规划：爬楼梯",
+  "task": "任务题目：爬 n 级楼梯，每次跨 1 级或 2 级，把到每一级的走法数记在 dp 表里；先把整张表打印出来，看每个数怎么由前两个加出来，再把「一次跨 3 级」这扇门加上，改一改转移方程。",
+  "hint": "卡住了回看本课「演示 1 · 源稿那段：小本子从第一级往上填」和「演示 3 · 本课任务二」那两节，边界与转移方程都在那两段里。",
+  "note": "任务一拆成「dp 表开 N+1 格」「两个边界」「两项递推」与「整表打印」，任务二拆成「三项递推」与「补上第 3 级的 4 种」；starter 空着，notes 从正文原理段与常见坑压出来。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "把小本子开出来：用 vector 开 N 加 1 个整数格，先全部填 0。",
+      "acceptRegex": [
+        "std\\s*::\\s*vector\\s*<\\s*int\\s*>\\s*\\w+\\s*\\(\\s*\\w+\\s*\\+\\s*1\\s*,\\s*0\\s*\\)"
+      ],
+      "sample": "std::vector<int> dp(N + 1, 0);",
+      "why": "开 N+1 格是为了让下标 1 到 N 都有位置，第 0 格故意空着；每一格只存「到这一级有几种走法」这一个整数。",
+      "score": 10
+    },
+    {
+      "stem": "写两行边界：第 1 级一种走法，第 2 级两种走法。",
+      "acceptRegex": [
+        "\\w+\\s*\\[\\s*1\\s*\\]\\s*=\\s*1\\s*;",
+        "\\w+\\s*\\[\\s*2\\s*\\]\\s*=\\s*2\\s*;"
+      ],
+      "sample": "dp[1] = 1; dp[2] = 2;",
+      "why": "第 1 级只能一步 1 级；第 2 级可以 1+1 或直接跨 2 级。边界写错整张表都会跟着错位。",
+      "score": 15
+    },
+    {
+      "stem": "任务第 1 条：从第 3 级开始循环，每一格都写成前两格相加。",
+      "acceptRegex": [
+        "for\\s*\\(\\s*int\\s+\\w+\\s*=\\s*3\\s*;",
+        "\\w+\\s*\\[\\s*\\w+\\s*\\]\\s*=\\s*\\w+\\s*\\[\\s*\\w+\\s*-\\s*1\\s*\\]\\s*\\+\\s*\\w+\\s*\\[\\s*\\w+\\s*-\\s*2\\s*\\]\\s*;"
+      ],
+      "sample": "for (int i = 3; i <= N; ++i)\n    dp[i] = dp[i - 1] + dp[i - 2];",
+      "why": "最后一步只能从 i-1 跨 1 级或从 i-2 跨 2 级上来，两类走法互斥又覆盖全部，所以数量直接相加。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "任务第 1 条：用一层循环把 1 到 N 的表逐格打出来，格子里用 std::print 加宽度。",
+      "acceptRegex": [
+        "for\\s*\\([^)]*\\)\\s*std\\s*::\\s*print\\s*\\(\\s*\"\\{[^}]*\\}\""
+      ],
+      "sample": "for (int i = 1; i <= N; ++i) std::print(\"{:3}\", dp[i]);",
+      "why": "宽度写在大括号里，个位、十位、百位才排得齐；一行铺开之后，每个数跟前两格的关系一眼就能对出来。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "任务第 2 条：给转移方程再加一项，让每一格等于前三格相加，实现一次跨 3 级。",
+      "acceptRegex": [
+        "\\w+\\s*\\[\\s*\\w+\\s*\\]\\s*=\\s*\\w+\\s*\\[\\s*\\w+\\s*-\\s*1\\s*\\]\\s*\\+\\s*\\w+\\s*\\[\\s*\\w+\\s*-\\s*2\\s*\\]\\s*\\+\\s*\\w+\\s*\\[\\s*\\w+\\s*-\\s*3\\s*\\]\\s*;"
+      ],
+      "sample": "d3[i] = d3[i - 1] + d3[i - 2] + d3[i - 3];",
+      "why": "多一扇跨 3 级的门，最后一步就多一种来源；右边加一项 dp[i-3]，规律还是「有几种来源就加几项」。",
+      "coversTask": 2,
+      "score": 20
+    },
+    {
+      "stem": "任务第 2 条：补上跨 3 级版本的边界，第 3 级一共有 4 种走法。",
+      "acceptRegex": [
+        "\\w+\\s*\\[\\s*3\\s*\\]\\s*=\\s*4\\s*;"
+      ],
+      "sample": "d3[3] = 4;",
+      "why": "第 3 级有 1+1+1、1+2、2+1、3 四种；这一格不先写好，循环从第 4 级开始就会读到空值。",
+      "coversTask": 2,
+      "score": 15
+    }
+  ],
+  "notes": [
+    "dp[i] 的意思是走到第 i 级一共有多少种走法，只存数量，不存路径本身。",
+    "最后一步只有两种来源：从 i-1 跨 1 级，或从 i-2 跨 2 级；两类互不重叠，所以 dp[i] 等于前两格相加。",
+    "边界第 1 级一种、第 2 级两种；填表要从 1 往 N 走，算到 i 时前两格必须已经写好。",
+    "加一扇跨 3 级的门，转移方程右边就多一项 dp[i-3]，边界也要补上第 3 级的 4 种。",
+    "int 只装到 dp[45] 的 1836311903，dp[46] 会溢出成负数；n 一大就得换 long long。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <vector>\n\nint main() {\n    const int N = 10;\n    std::vector<int> dp(N + 1, 0);\n    dp[1] = 1; dp[2] = 2;\n    for (int i = 3; i <= N; ++i)\n        dp[i] = dp[i - 1] + dp[i - 2];\n    for (int i = 1; i <= N; ++i) std::print(\"{:3}\", dp[i]);\n    std::println(\"\");\n\n    std::vector<int> d3(N + 1, 0);\n    d3[1] = 1; d3[2] = 2; d3[3] = 4;\n    for (int i = 4; i <= N; ++i)\n        d3[i] = d3[i - 1] + d3[i - 2] + d3[i - 3];\n    for (int i = 1; i <= N; ++i) std::print(\"{:3}\", d3[i]);\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <print>\nint main() {\n    std::println(\"{}\", 0);\n}\n",
+      "#include <print>\n#include <vector>\n\nint main() {\n    const int N = 10;\n    std::vector<int> dp(N + 1, 0);\n    dp[1] = 1; dp[2] = 1;\n    for (int i = 3; i <= N; ++i)\n        dp[i] = dp[i - 1] + dp[i - 2];\n    for (int i = 1; i <= N; ++i) std::print(\"{:3}\", dp[i]);\n    std::println(\"\");\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "#  include < print >\n#  include < vector >\nint  main ( )\n{\n  const  int  LIM = 10 ;\n  std :: vector < int >  ways ( LIM + 1 , 0 ) ;\n  ways [ 1 ] = 1 ;  ways [ 2 ] = 2 ;\n  for ( int  i = 3 ;  i <= LIM ;  ++ i )\n    ways [ i ] = ways [ i - 1 ] + ways [ i - 2 ] ;\n  for ( int  i = 1 ;  i <= LIM ;  ++ i )  std :: print ( \"{:3}\" , ways [ i ] ) ;\n  std :: println ( \"\" ) ;\n  std :: vector < int >  step3 ( LIM + 1 , 0 ) ;\n  step3 [ 1 ] = 1 ;  step3 [ 2 ] = 2 ;  step3 [ 3 ] = 4 ;\n  for ( int  i = 4 ;  i <= LIM ;  ++ i )\n    step3 [ i ] = step3 [ i - 1 ] + step3 [ i - 2 ] + step3 [ i - 3 ] ;\n  for ( int  i = 1 ;  i <= LIM ;  ++ i )  std :: print ( \"{:3}\" , step3 [ i ] ) ;\n  std :: println ( \"\" ) ;\n  return 0 ;\n}\n"
+    ]
+  }
+}

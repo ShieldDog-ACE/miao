@@ -1,0 +1,74 @@
+{
+  "cid": "m188",
+  "note": "括号配对三件事：左括号进栈、右括号跟栈顶比、扫完查空；任务 1 要三种括号都认，任务 2 的两头查一次进条件一次进注释。",
+  "starter": "",
+  "checks": [
+    {
+      "stem": "写一行：开一个装 char 的 vector 当栈，变量名自己起。",
+      "acceptRegex": ["std\\s*::\\s*vector\\s*<\\s*char\\s*>\\s+\\w+\\s*;"],
+      "sample": "std::vector<char> st;",
+      "why": "栈里只存左括号字符就够，位置和顺序的信息由进出的先后替你记着。",
+      "score": 15
+    },
+    {
+      "stem": "任务第 1 条前半：三种左括号都认出来进栈，三个比较一个都不许少。",
+      "acceptRegex": ["==\\s*'\\('", "==\\s*'\\['", "==\\s*'\\{'"],
+      "sample": "if (c == '(' || c == '[' || c == '{') st.push_back(c);",
+      "why": "三种左括号一律压进栈，它代表当前最里层、也是最近打开的那一层。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "右括号也把三种都接住，并且拿栈顶跟它要的另一半比一次。",
+      "acceptRegex": ["==\\s*'\\)'", "==\\s*'\\]'", "==\\s*'\\}'", "\\.\\s*back\\s*\\(\\s*\\)"],
+      "sample": "char need = c == ')' ? '(' : c == ']' ? '[' : '{';\nif (st.back() != need) return false;",
+      "why": "只有栈顶那一格才是该配对的括号；数量对、类型对，只要顺序不对，栈顶就露馅。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "扫完之后把栈交出来判空：用 return 加 empty 收尾，让配对成功时返回真。",
+      "acceptRegex": ["return\\s+\\w+\\s*\\.\\s*empty\\s*\\(\\s*\\)"],
+      "sample": "return st.empty();",
+      "why": "扫完栈空说明每个左括号都等到了右括号；非空就是还有几层没关，判不配对。",
+      "coversTask": 1,
+      "score": 20
+    },
+    {
+      "stem": "任务第 2 条：处理右括号之前先问栈空不空，用 if 加 empty 写出来。",
+      "acceptRegex": ["if\\s*\\(\\s*\\w+\\s*\\.\\s*empty\\s*\\(\\s*\\)\\s*\\)"],
+      "sample": "if (st.empty()) return false;",
+      "why": "开头就是右括号时栈里空的，没有暗号可对；这一句专抓多出来的右括号。",
+      "coversTask": 2,
+      "score": 15
+    },
+    {
+      "stem": "任务第 2 条：再留一行注释，说清为什么开头和结尾两头都要查（至少四个字）。",
+      "acceptRegex": ["//[^\\n]{4,}"],
+      "sample": "// 开头查空抓多余的右括号，结尾查空抓没关的左括号",
+      "why": "两头各管一类错，漏一头就有一类坏式子被判成配对；这句只判你写了注释。",
+      "coversTask": 2,
+      "score": 10,
+      "acceptOn": "buffer"
+    }
+  ],
+  "notes": [
+    "括号配对守两条规矩：数量一样，而且不许交叉；最后打开的那一层必须最先关上。",
+    "左括号 push 进栈，右括号跟栈顶对类型，配上了就 pop，表示这一层关好了。",
+    "扫完必须查一次栈空：非空说明还有左括号没人关，典型例子是 (()。",
+    "处理右括号前先查栈空，否则开头就是右括号的 ) ( 会去空栈上取栈顶。",
+    "只数左右括号的个数不够，( [ ) ] 数量一样却因为顺序错了而不配对。"
+  ],
+  "selftest": {
+    "refs": [
+      "#include <print>\n#include <string>\n#include <vector>\n\nbool ok(const std::string& s) {\n    std::vector<char> st;\n    for (char c : s) {\n        if (c == '(' || c == '[' || c == '{') {\n            st.push_back(c);\n        } else if (c == ')' || c == ']' || c == '}') {\n            if (st.empty()) return false;\n            char need = c == ')' ? '(' : c == ']' ? '[' : '{';\n            if (st.back() != need) return false;\n            st.pop_back();\n        }\n    }\n    return st.empty();\n}\n\nint main() {\n    for (const std::string& s : {\"{[()]}\", \")(\", \"([)]\", \"(()\"})\n        std::println(\"{} -> {}\", s, ok(s) ? \"配对\" : \"不配对\");\n    // 开头查空抓多余的右括号，结尾查空抓没关的左括号\n    return 0;\n}\n"
+    ],
+    "wrongs": [
+      "",
+      "#include <vector>\nint main() {\n    std::vector<char> st;\n    st.push_back('(');\n    return 0;\n}\n"
+    ],
+    "loose": [
+      "# include <print>\n# include <string>\n# include <vector>\n\nbool paired ( const std::string & text )\n{\n  std::vector < char > sk ;\n  for ( char ch : text )\n  {\n    if ( ch == '(' || ch == '[' || ch == '{' )\n    {\n      sk . push_back ( ch ) ;\n    }\n    else if ( ch == ')' || ch == ']' || ch == '}' )\n    {\n      if ( sk.empty ( ) ) return false ;\n      char want = ch == ')' ? '(' : ch == ']' ? '[' : '{' ;\n      if ( sk . back ( ) != want ) return false ;\n      sk . pop_back ( ) ;\n    }\n  }\n  return sk . empty ( ) ;\n}\n\nint main ( )\n{\n  for ( const std::string & text : { \"{[()]}\" , \")(\" } )\n    std::println ( \"{} 的结果是 {}\" , text , paired ( text ) ? \"配对\" : \"不配对\" ) ;\n  // 两头都要查，一头抓多，一头抓少\n  return 0 ;\n}\n"
+    ]
+  }
+}
