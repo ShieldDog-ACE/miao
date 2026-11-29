@@ -58,6 +58,7 @@
        index.js  目录：课程元信息 + 每章标题 + 骨架(boot)与「这一章的正文在哪个文件」(chunks)
        data.js   本地数据层 + 分层加载器
        app.js    视图与路由
+       offline.js 注册 Service Worker，空闲时把全站文档/视频/音频慢慢收进本机缓存
        正文、题库、沙箱、音频一律不在这里：<script> 由 data.js 在「点开那一章」时注入。
        视频那两份（videos.js 数据 + video-ui.js 界面）同理，点导航「视频」才注入；
        mp4 与封面更不在这里 —— 那是 <video>/<img> 按人有没有真点开自己拉的。
@@ -66,5 +67,6 @@
   <script src="assets/data/index.js"></script>
   <script src="assets/js/data.js"></script>
   <script src="assets/js/app.js"></script>
+  <script src="assets/js/offline.js"></script>
 </body>
 </html>
