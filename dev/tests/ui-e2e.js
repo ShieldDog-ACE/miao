@@ -159,7 +159,8 @@ const reqLog = [];
     ok("精致风格：进入题目、收起 / 全屏都有过渡动画，不是瞬变",
       /@keyframes algoPanelIn/.test(CSS_TEXT) &&
       /\[data-style="mac"\] \.algo-problem\s*\{[^}]*transition:\s*grid-template-columns/.test(CSS_TEXT) &&
-      /\[data-style="mac"\] \.algo-desc\.collapsed \.algo-desc-scroll/.test(CSS_TEXT) &&
+      /\.algo-problem\.desc-off[^{]*\{[^}]*grid-template-columns/.test(CSS_TEXT) &&
+      /\.algo-problem\.desc-off \.algo-desc[^{]*\{[^}]*translateX\(-100%\)/.test(CSS_TEXT) &&
       /\[data-style="mac"\] \.algo-workspace\.code-collapsed \.algo-editor/.test(CSS_TEXT) &&
       /\[data-style="mac"\] \.algo-console\.collapsed \.algo-console-body/.test(CSS_TEXT),
       "见 CSS");
@@ -1389,11 +1390,10 @@ const reqLog = [];
       !!$(".algo-workspace") && $(".algo-workspace").firstElementChild === $(".algo-code-head"),
       $(".algo-workspace") && $(".algo-workspace").firstElementChild
         ? $(".algo-workspace").firstElementChild.className : "无");
-    ok("运行 / 提交合在同一组，重置 / 全屏 / 折叠都在代码头条的 .algo-ops 里",
+    ok("右上角只留一个「运行」：提交下拉不进 DOM，重置 / 全屏 / 折叠仍在 .algo-ops 里",
       !!$(".algo-code-head .algo-ops #algoRun") &&
-      !!$(".algo-code-head .algo-ops #algoSubmit") &&
+      !$("#algoSubmit") && !$("#algoActionMore") && !$("#algoActionMenu") &&
       !!$(".algo-code-head .algo-ops #algoReset") &&
-      !!$(".algo-code-head .algo-ops #algoActionMore") &&
       !!$(".algo-code-head .algo-ops #algoGear") &&
       $("#algoGear").nextElementSibling === $("#algoReset") &&
       !!$(".algo-code-head .algo-ops #algoFull") &&
@@ -1499,10 +1499,10 @@ const reqLog = [];
       txt(".algo-hint-text").replace(/\s+/g, " ").slice(0, 48));
     {
       click($("#algoDescToggle"));
-      await sleep(200);
-      const descCollapsed = $(".algo-desc").classList.contains("collapsed");
+      await sleep(400);
+      const descOff = $("#algoProblem").classList.contains("desc-off");
       click($("#algoDescToggle"));
-      await sleep(200);
+      await sleep(400);
       click($("#algoCodeToggle"));
       await sleep(200);
       const codeCollapsed = $(".algo-workspace").classList.contains("code-collapsed");
@@ -1513,12 +1513,12 @@ const reqLog = [];
       const consoleCollapsed = $(".algo-console").classList.contains("collapsed");
       click($("#algoConsoleToggle"));
       await sleep(200);
-      ok("题面 / 代码 / 测试面板都能折叠再展开",
-        descCollapsed && codeCollapsed && consoleCollapsed &&
-        !$(".algo-desc").classList.contains("collapsed") &&
+      ok("题面整块滑出 / 代码 / 测试面板都能收起再展开",
+        descOff && codeCollapsed && consoleCollapsed &&
+        !$("#algoProblem").classList.contains("desc-off") &&
         !$(".algo-workspace").classList.contains("code-collapsed") &&
         !$(".algo-console").classList.contains("collapsed"),
-        [descCollapsed, codeCollapsed, consoleCollapsed].join("/"));
+        [descOff, codeCollapsed, consoleCollapsed].join("/"));
     }
     {
       click($("#algoGear"));
@@ -1552,17 +1552,18 @@ const reqLog = [];
       await sleep(100);
       ok("代码设置关掉后浮层收掉", !$(".algo-code-set"));
     }
-    ok("运行 / 提交合成一组：主按钮 + 下拉箭头，提交收在同一个下拉里",
-      !!$("#algoAction") && !!$("#algoActionMore") && !!$("#algoActionMenu #algoSubmit") &&
-      !!$("#algoAction .algo-run"),
+    ok("运行不再带下拉：.algo-action 里只剩一个运行按钮",
+      !!$("#algoAction") && !!$("#algoAction .algo-run") &&
+      !$("#algoActionMore") && !$("#algoActionMenu") && !$("#algoSubmit"),
       $$(".algo-action *").map((n) => n.id || n.className).join(" ｜ "));
-    click($("#algoActionMore"));
-    await sleep(150);
-    const actionOpen = !$("#algoActionMenu").classList.contains("hidden");
-    click($("#algoActionMore"));
-    await sleep(150);
-    ok("下拉箭头能展开 / 收起「运行 · 提交」菜单",
-      actionOpen && $("#algoActionMenu").classList.contains("hidden"), String(actionOpen));
+    ok("三处分隔线撤掉：分栏条、代码头条、题面页签、测试页签都不画线",
+      /\.algo-vsplit::before \{ content: none; \}/.test(CSS_TEXT) &&
+      /\.algo-hsplit::before \{ content: none; \}/.test(CSS_TEXT) &&
+      /\.algo-code-head \{[^}]*border-bottom: 0;/.test(CSS_TEXT) &&
+      /\.algo-desc-tabs \{[^}]*border-bottom: 0;/.test(CSS_TEXT) &&
+      /\.algo-console-tabs \{[^}]*border-bottom: 0;/.test(CSS_TEXT), "");
+    ok("选中页签不再冒充通过：CSS 不给激活页签补 ✓ 或下划线",
+      !/\.algo-ctab\.on::before/.test(CSS_TEXT) && !/\.algo-ctab\.on::after/.test(CSS_TEXT), "");
     ok("左栏只有一个真页签「题目描述」，不做假的「题解 / 提交记录」",
       $$(".algo-desc-tabs .algo-dtab").length === 1 && txt(".algo-dtab") === "题目描述" &&
       !/题解|提交记录/.test(txt("#app")), txt(".algo-dtab"));
@@ -1597,15 +1598,16 @@ const reqLog = [];
       click($$("#algoCasesPane .algo-case-tab")[0]);
       await sleep(150);
     }
-    ok("按钮文案：运行 / 提交（标题、title、状态里都不再叫「模拟运行」）",
-      txt("#algoRun") === "运行" && txt("#algoSubmit") === "提交" &&
+    ok("按钮文案：只剩「运行」（标题、title、状态里都不再叫「模拟运行」）",
+      txt("#algoRun") === "运行" && !$("#algoSubmit") &&
       !/模拟运行/.test(txt("#app")) &&
       !$$("[title]").some((el) => /模拟运行/.test(el.getAttribute("title") || "")),
-      txt("#algoRun") + " / " + txt("#algoSubmit"));
+      txt("#algoRun"));
     ok("做题页收起页脚但保留导航条（照力扣的布局）",
       W.document.body.classList.contains("algo-mode") && !!$("header.nav"));
-    ok("测试结果初始为空，没有「运行或提交后…」的占位说明",
-      txt("#algoResult") === "", JSON.stringify(txt("#algoResult")));
+    ok("测试结果初始为空，没有「运行或提交后…」的占位说明，页签也不带 ✓ / ✗",
+      txt("#algoResult") === "" && !$("#algoTabResult").hasAttribute("data-state"),
+      JSON.stringify(txt("#algoResult")));
 
     click($("#algoRun"));
     await sleep(600);
@@ -1613,7 +1615,8 @@ const reqLog = [];
       /执行用时/.test(txt("#algoResult")) && /Case 1/.test(txt("#algoResult")) &&
       /Case 2/.test(txt("#algoResult")) && !/未过|不通过/.test(txt("#algoResult")) &&
       !W.localStorage.getItem("miao_algo_results") &&
-      !/未过|不通过/.test(txt("#algoStatus")),
+      !/未过|不通过/.test(txt("#algoStatus")) &&
+      $("#algoTabResult").getAttribute("data-state") === "fail",
       txt("#algoResult").replace(/\s+/g, " ").slice(0, 60));
     ok("点「运行」自动切到「测试结果」页签：on 与 aria-selected 一起翻过去",
       $("#algoTabResult").classList.contains("on") && !$("#algoTabCases").classList.contains("on") &&
@@ -1649,7 +1652,8 @@ const reqLog = [];
     ok("参考解运行：显示通过、执行用时和 Case 标签，不再有内存栏",
       /通过/.test(txt("#algoResult")) && /执行用时/.test(txt("#algoResult")) &&
       /Case 1/.test(txt("#algoResult")) && /Case 2/.test(txt("#algoResult")) &&
-      /✓/.test(txt("#algoResult")) && !/2 \/ 2|消耗内存|KB|MB/.test(txt("#algoResult")),
+      /✓/.test(txt("#algoResult")) && !/2 \/ 2|消耗内存|KB|MB/.test(txt("#algoResult")) &&
+      $("#algoTabResult").getAttribute("data-state") === "pass",
       txt("#algoResult").replace(/\s+/g, " ").slice(0, 100));
 
     type($("#algoTa"), "def two_sum(nums, target)\n    return", W);
@@ -1659,11 +1663,14 @@ const reqLog = [];
     ok("编译不通过：测试结果只留报错，不显示通过 / 用例 / 输入输出 / 预期结果",
       !!$("#algoResult .algo-err") && !$("#algoResult .algo-res-head") &&
       !$("#algoResult .algo-res-tabs") && !$("#algoResult .algo-res-group") &&
-      !/通过|Case 1|输入|预期结果/.test(txt("#algoResult")),
+      !/通过|Case 1|输入|预期结果/.test(txt("#algoResult")) &&
+      $("#algoTabResult").getAttribute("data-state") === "fail",
       txt("#algoResult").replace(/\s+/g, " ").slice(0, 80));
     type($("#algoTa"), two.reference, W);
     await sleep(250);
-    click($("#algoSubmit"));
+    $("#algoTa").dispatchEvent(new W.KeyboardEvent("keydown", {
+      key: "Enter", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true
+    }));
     await sleep(900);
     const submitText = txt("#algoResult");
     ok("提交跑全部用例：通过 + Case 1…Case 6 + 执行用时",

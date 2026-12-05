@@ -324,6 +324,7 @@
       '<pre class="gt gt-code ed-gt" aria-hidden="true"></pre>' +
       '<div class="ide-code ed-code">' +
       '<div class="ide-cur ed-cur" aria-hidden="true"></div>' +
+      '<div class="ed-caret" aria-hidden="true"></div>' +
       '<pre class="ide-hl ed-hl" aria-hidden="true"></pre>' +
       '<textarea class="ide-ta ed-ta" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"' +
       (o.placeholder ? ' placeholder="' + esc(o.placeholder) + '"' : "") + "></textarea>" +
@@ -332,7 +333,7 @@
     host.appendChild(box);
     var gt = box.querySelector(".ed-gt"), codeBox = box.querySelector(".ed-code");
     var hl = box.querySelector(".ed-hl"), ta = box.querySelector(".ed-ta");
-    var cur = box.querySelector(".ed-cur"), pop = box.querySelector(".ed-pop");
+    var cur = box.querySelector(".ed-cur"), caret = box.querySelector(".ed-caret"), pop = box.querySelector(".ed-pop");
     ta.value = o.value == null ? "" : String(o.value);
 
     function px() {
@@ -366,6 +367,39 @@
       cur.style.top = top + "px";
       cur.style.height = m.lh + "px";
       cur.style.display = (idx >= 0 && idx < hl.children.length) ? "block" : "none";
+      /* 白色块状光标：位置和行高都跟排版令牌走，移动交给 CSS 过渡（nvim 那种平移感）。
+         有选区、编辑器没聚焦、或者光标已经滚出可视区时收起来，别在文字上留一块白。 */
+      if (caret) {
+        var sel = ta.selectionStart === ta.selectionEnd;
+        var focused = doc.activeElement === ta;
+        var line = before.slice(before.lastIndexOf("\n") + 1), meas = caretBox.c;
+        if (meas === undefined) {
+          meas = null;
+          try { var cv0 = doc.createElement("canvas"); meas = cv0.getContext ? cv0.getContext("2d") : null; }
+          catch (e) { meas = null; }
+          caretBox.c = meas;
+        }
+        var cx, cw;
+        if (meas) {
+          meas.font = (root.getComputedStyle ? getComputedStyle(ta).font : "") || (m.fs + "px monospace");
+          cx = PAD_H + meas.measureText(line).width - ta.scrollLeft;
+          cw = meas.measureText("M").width;
+        } else {
+          cx = PAD_H + line.length * m.fs * 0.6 - ta.scrollLeft;
+          cw = m.fs * 0.6;
+        }
+        var inView = idx >= 0 && idx < hl.children.length &&
+          (!ta.clientWidth || (cx > -cw && cx < ta.clientWidth)) &&
+          (!ta.clientHeight || (top > -m.lh && top < ta.clientHeight));
+        var showCaret = sel && focused && inView;
+        caret.style.display = showCaret ? "block" : "none";
+        if (showCaret) {
+          caret.style.left = Math.round(cx) + "px";
+          caret.style.top = top + "px";
+          caret.style.width = Math.max(2, Math.round(cw)) + "px";
+          caret.style.height = m.lh + "px";
+        }
+      }
       var ln = gt.children;
       for (var k = 0; k < ln.length; k++) ln[k].classList.toggle("cur", k === idx);
       if (o.onCursor) {
@@ -566,6 +600,9 @@
     });
     ta.addEventListener("keyup", function (ev) { if (!cp.on || ev.key === "ArrowLeft" || ev.key === "ArrowRight") hidePop(); syncPos(); });
     ta.addEventListener("click", function () { hidePop(); syncPos(); });
+    ta.addEventListener("select", syncPos);
+    ta.addEventListener("focus", syncPos);
+    ta.addEventListener("blur", syncPos);
     ta.addEventListener("scroll", function () { syncScroll(); syncPos(); });
     pop.addEventListener("mousedown", function (ev) {
       var it = ev.target.closest ? ev.target.closest(".ed-it") : null;

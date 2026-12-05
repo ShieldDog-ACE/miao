@@ -446,16 +446,24 @@
   }
 
   function renderResult(box, problem, r, mode) {
+    var resultTab = $("#algoTabResult");
+    var markTab = function (state) {
+      if (!resultTab) return;
+      if (state) resultTab.setAttribute("data-state", state);
+      else resultTab.removeAttribute("data-state");
+    };
     if (r.fatal) {
+      markTab("fail");
       box.innerHTML = '<div class="algo-err">' + esc(r.fatal) + "</div>";
       return;
     }
     var cases = r.cases || [];
-    if (!cases.length) { box.innerHTML = ""; return; }
+    if (!cases.length) { markTab(""); box.innerHTML = ""; return; }
+    markTab(cases.some(function (c) { return !c.ok; }) ? "fail" : "pass");
     var tabs = cases.map(function (c, i) {
       return '<button class="algo-res-tab' + (i === 0 ? " on" : "") + '" data-res="' + i + '" type="button" ' +
         'role="tab" aria-selected="' + (i === 0 ? "true" : "false") + '">' +
-        (c.ok ? '<span class="mk">✓</span>' : "") + "Case " + (i + 1) + "</button>";
+        (c.ok ? '<span class="mk">✓</span>' : '<span class="mk no">✗</span>') + "Case " + (i + 1) + "</button>";
     }).join("");
     var head = (r.passed ? "<b>通过</b>" : "") + "<span>执行用时: " + r.ms + " ms</span>";
     box.innerHTML = '<div class="algo-res-head">' + head + "</div>" +
@@ -566,11 +574,7 @@
       '<button class="algo-reset" id="algoReset" type="button" title="回到初始代码">重置</button>' +
       '<div class="algo-action" id="algoAction">' +
       '<button class="algo-run" id="algoRun" type="button" title="运行（Ctrl+Enter）">运行</button>' +
-      '<button class="algo-caret" id="algoActionMore" type="button" aria-label="更多操作" aria-expanded="false">▾</button>' +
-      '<div class="algo-action-menu hidden" id="algoActionMenu">' +
-      '<button data-act="run" type="button">运行</button>' +
-      '<button data-act="submit" id="algoSubmit" type="button">提交</button>' +
-      "</div></div>" +
+      "</div>" +
       '<button class="algo-collapse algo-full" id="algoFull" type="button" aria-pressed="false" title="全屏代码">' +
       '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 2H2v4M10 2h4v4M2 10v4h4M14 10v4h-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
       '<button class="algo-collapse" id="algoCodeToggle" type="button" aria-expanded="true" title="收起代码"><span class="algo-chev">▾</span></button>' +
@@ -592,8 +596,8 @@
       "</div></div></section></div>";
 
     var resultBox = $("#algoResult"), status = $("#algoStatus");
-    var runBtn = $("#algoRun"), submitBtn = $("#algoSubmit"), resetBtn = $("#algoReset");
-    var actionWrap = $("#algoAction"), actionMore = $("#algoActionMore"), actionMenu = $("#algoActionMenu");
+    var runBtn = $("#algoRun"), resetBtn = $("#algoReset");
+    var actionWrap = $("#algoAction");
     var tabCases = $("#algoTabCases"), tabResult = $("#algoTabResult");
     var paneCases = $("#algoCasesPane"), paneResult = $("#algoResultPane");
     var langWrap = $(".algo-lang-wrap"), langBtn = $("#algoLangBtn"), langMenu = $("#algoLangMenu");
@@ -608,6 +612,9 @@
         onChange: function (v) {
           saveDraft(id, currentLang.key, v);
           if (status && !status.classList.contains("busy")) status.textContent = "";
+          /* 代码一动，上次运行的 ✓ / ✗ 就过期了，先摘掉，免得冒充这次的结果 */
+          var rt = $("#algoTabResult");
+          if (rt) rt.removeAttribute("data-state");
         },
         onKey: function (ev) {
           if (!(ev.ctrlKey || ev.metaKey)) return false;
@@ -695,23 +702,7 @@
       };
     });
 
-    function closeAction() {
-      actionMenu.classList.add("hidden");
-      actionMore.setAttribute("aria-expanded", "false");
-    }
-    actionMore.onclick = function (e) {
-      e.stopPropagation();
-      var hidden = actionMenu.classList.toggle("hidden");
-      actionMore.setAttribute("aria-expanded", hidden ? "false" : "true");
-    };
-    $$("button[data-act]", actionMenu).forEach(function (b) {
-      b.onclick = function (e) {
-        e.stopPropagation();
-        closeAction();
-        if (b.dataset.act === "submit") doSubmit(); else doRun();
-      };
-    });
-    runBtn.onclick = function () { closeAction(); doRun(); };
+    runBtn.onclick = function () { doRun(); };
 
     function bindCollapse(btn, target, cls) {
       if (!btn || !target) return;
@@ -721,11 +712,28 @@
         btn.title = collapsed ? "展开" : "收起";
       };
     }
-    bindCollapse($("#algoDescToggle"), $("#algoDesc"), "collapsed");
+    var problemEl = $("#algoProblem"), workspaceEl = $("#algoWorkspace");
+    /* 题面右上角那颗不是「收起正文」，而是把整块题面滑出屏幕，右栏补满 */
+    (function bindDescToggle() {
+      var btn = $("#algoDescToggle"), descEl = $("#algoDesc");
+      if (!btn || !problemEl || !descEl) return;
+      btn.onclick = function () {
+        var off = problemEl.classList.toggle("desc-off");
+        clearTimeout(descEl._wT);
+        if (off) {
+          /* 列宽要归零，百分比宽度会跟着变 0；先把当前像素宽钉住，才能真看到整块滑出去 */
+          descEl.style.width = descEl.getBoundingClientRect().width + "px";
+        } else {
+          descEl._wT = setTimeout(function () { descEl.style.width = ""; }, 340);
+        }
+        btn.setAttribute("aria-expanded", off ? "false" : "true");
+        btn.title = off ? "展开题目描述" : "收起题目描述";
+        var chev = btn.querySelector(".algo-chev");
+        if (chev) chev.style.transform = off ? "rotate(-90deg)" : "";
+      };
+    })();
     bindCollapse($("#algoCodeToggle"), $("#algoWorkspace"), "code-collapsed");
     bindCollapse($("#algoConsoleToggle"), $("#algoConsole"), "collapsed");
-
-    var problemEl = $("#algoProblem"), workspaceEl = $("#algoWorkspace");
     function bindFull(btn, target, cls, label) {
       if (!btn || !target) return;
       btn.onclick = function () {
@@ -773,14 +781,11 @@
     function onDocClick(e) {
       if (!doc.body.contains(actionWrap)) { doc.removeEventListener("click", onDocClick); return; }
       if (!langWrap.contains(e.target)) closeLang();
-      if (!actionWrap.contains(e.target)) closeAction();
     }
     doc.addEventListener("click", onDocClick);
 
     function busy(on, label) {
       runBtn.disabled = on;
-      submitBtn.disabled = on;
-      actionMore.disabled = on;
       resetBtn.disabled = on;
       status.classList.toggle("busy", on);
       if (on) status.textContent = label;

@@ -1230,6 +1230,14 @@ body.exam-mode header.nav, body.exam-mode footer { display: none; }
 .ide-cur {
   position: absolute; left: 0; right: 0; display: none;
   background: var(--ide-curln); pointer-events: none;
+  transition: top .12s cubic-bezier(.22,.61,.36,1), height .12s cubic-bezier(.22,.61,.36,1);
+}
+/* 白色块状光标：跟 nvim 的 mini.animate 一样在两次落点间平移，文字仍由上面的高亮层盖住 */
+.ed-caret {
+  position: absolute; display: none; pointer-events: none;
+  background: #fff; border-radius: 1px; opacity: .92;
+  transition: left .12s cubic-bezier(.22,.61,.36,1), top .12s cubic-bezier(.22,.61,.36,1),
+    width .12s cubic-bezier(.22,.61,.36,1), height .12s cubic-bezier(.22,.61,.36,1);
 }
 .ide-hl, .ide-ta {
   position: absolute; inset: 0; margin: 0; padding: var(--ide-pad-v) var(--ide-pad-h);
@@ -1240,7 +1248,7 @@ body.exam-mode header.nav, body.exam-mode footer { display: none; }
 /* 空行会产出没有内容的 .hl-row，块级盒没内容就塌成 0 高 —— 高亮层从此与 textarea 错位 */
 .hl-row { min-height: var(--ide-lhpx); white-space: pre; }
 .ide-ta {
-  background: transparent; color: transparent; caret-color: var(--accent);
+  background: transparent; color: transparent; caret-color: transparent;
   resize: none; outline: none; -webkit-text-fill-color: transparent;
 }
 .ide-ta::selection { background: var(--ide-sel); -webkit-text-fill-color: transparent; }
@@ -1800,28 +1808,28 @@ body.algo-mode footer { display: none; }
   position: relative; z-index: 5; align-self: stretch;
   cursor: col-resize; touch-action: none;
 }
-.algo-vsplit::before {
-  content: ""; position: absolute; top: 0; bottom: 0; left: 50%;
-  width: 1px; transform: translateX(-50%); background: var(--border);
-}
-.algo-vsplit:hover::before, .algo-vsplit:active::before {
-  width: 2px; background: var(--accent);
-}
+.algo-vsplit::before { content: none; }
 .algo-problem.code-full { grid-template-columns: minmax(0, 1fr); }
 .algo-problem.code-full .algo-desc,
 .algo-problem.code-full .algo-vsplit { display: none; }
 .algo-problem.code-full .algo-workspace { grid-column: 1 / -1; }
+/* 题面「拉起」：整块向左滑出屏幕，右栏跟着补满；不是只把正文高度收掉 */
+.algo-problem { overflow: hidden; transition: grid-template-columns .32s ease; }
+.algo-desc, .algo-vsplit { transition: transform .32s cubic-bezier(.22,.61,.36,1), opacity .25s ease; }
+.algo-problem.desc-off { grid-template-columns: 0 0 minmax(0, 1fr); }
+.algo-problem.desc-off .algo-desc { width: var(--algo-desc-w, 46%); transform: translateX(-100%); opacity: 0; pointer-events: none; }
+.algo-problem.desc-off .algo-vsplit { opacity: 0; pointer-events: none; }
 .algo-desc {
   min-width: 0; min-height: 0; display: flex; flex-direction: column;
   overflow: hidden; border-right: 0; background: var(--panel);
 }
 .algo-desc-tabs {
   flex: 0 0 auto; display: flex; align-items: stretch; height: 44px;
-  padding: 0 20px; border-bottom: 1px solid var(--border); background: var(--panel);
+  padding: 0 20px; border-bottom: 0; background: var(--panel);
 }
 .algo-dtab {
-  display: inline-flex; align-items: center; padding: 0 2px; margin-bottom: -1px;
-  border-bottom: 2px solid var(--accent);
+  display: inline-flex; align-items: center; padding: 0 2px; margin-bottom: 0;
+  border-bottom: 0;
   font-size: .92rem; font-weight: 700; color: var(--text);
 }
 .algo-desc-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 22px 28px 40px; }
@@ -1861,7 +1869,7 @@ body.algo-mode footer { display: none; }
 .algo-code-head {
   flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
   min-height: 44px; padding: 0 12px 0 16px;
-  border-bottom: 1px solid var(--border); background: var(--panel);
+  border-bottom: 0; background: var(--panel);
 }
 .algo-code-title {
   display: inline-flex; align-items: center; gap: 7px;
@@ -1908,15 +1916,9 @@ body.algo-mode footer { display: none; }
 }
 .algo-hsplit {
   flex: 0 0 8px; position: relative; cursor: row-resize;
-  touch-action: none; background: var(--panel);
+  touch-action: none; background: var(--ide-bg);
 }
-.algo-hsplit::before {
-  content: ""; position: absolute; left: 0; right: 0; top: 50%;
-  height: 1px; transform: translateY(-50%); background: var(--border);
-}
-.algo-hsplit:hover::before, .algo-hsplit:active::before {
-  height: 2px; background: var(--accent);
-}
+.algo-hsplit::before { content: none; }
 .algo-workspace.console-full .algo-editor,
 .algo-workspace.console-full .algo-hsplit { display: none; }
 .algo-workspace.console-full .algo-console { flex: 1 1 auto; }
@@ -1985,7 +1987,7 @@ body.algo-resizing-x, body.algo-resizing-x * { cursor: col-resize !important; us
 body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; user-select: none !important; }
 .algo-console-tabs {
   flex: 0 0 auto; display: flex; align-items: stretch; gap: 18px;
-  height: 36px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--panel);
+  height: 36px; padding: 0 16px; border-bottom: 0; background: var(--panel);
 }
 .algo-ctab {
   position: relative; border: 0; background: transparent; padding: 0 2px;
@@ -1993,13 +1995,14 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
 }
 .algo-ctab:hover { color: var(--text); }
 .algo-ctab.on { color: var(--text); }
-.algo-ctab.on::before {
+/* 只有真跑过才在「测试结果」页签上留状态：全过 ✓，有一例挂 ✗；没跑过/只是选中都不带 */
+.algo-ctab[data-state="pass"]::before {
   content: "✓"; margin-right: 5px; color: var(--ok-ink); font-weight: 700;
 }
-.algo-console-tools { margin-left: auto; display: flex; align-items: center; gap: 2px; }
-.algo-ctab.on::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent);
+.algo-ctab[data-state="fail"]::before {
+  content: "✗"; margin-right: 5px; color: var(--danger-ink); font-weight: 700;
 }
+.algo-console-tools { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 .algo-console-hint {
   margin-left: auto; align-self: center; color: var(--text-3); font-size: .72rem;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -2054,6 +2057,7 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
 .algo-res-tab:hover { color: var(--text); background: var(--bg-soft); }
 .algo-res-tab.on { color: var(--text); background: var(--bg-mute); font-weight: 600; }
 .algo-res-tab .mk { margin-right: 4px; color: var(--ok-ink); }
+.algo-res-tab .mk.no { color: var(--danger-ink); }
 .algo-res-label { margin: 12px 0 6px; color: var(--text-2); font-size: .76rem; }
 .algo-res-group {
   padding: 10px; border: 1px solid var(--border); border-radius: 8px;
@@ -2157,15 +2161,15 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
 }
 .algo-gear:hover { color: var(--text); background: var(--bg-soft); }
 
-/* 运行 / 提交合成一组：主按钮 + 下拉箭头 */
+/* 右上角只留一个「运行」：不再画外框线，也没有下拉箭头 */
 .algo-action {
   position: relative; display: inline-flex; align-items: stretch;
-  border: 1px solid var(--accent); border-radius: var(--radius-pill);
-  background: var(--panel);
+  border: 0; border-radius: var(--radius-pill);
+  background: transparent;
 }
 .algo-action .algo-run {
   border: 0; background: transparent;
-  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  border-radius: var(--radius-pill);
 }
 .algo-caret {
   padding: 0 9px; border: 0; border-left: 1px solid var(--border);
@@ -2227,7 +2231,7 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
 @media (max-width: 1080px) {
   .algo-problem { grid-template-columns: minmax(0, 1fr); height: auto; row-gap: 16px; }
   .algo-vsplit { display: none; }
-  .algo-desc { max-height: none; border-right: 0; border-bottom: 1px solid var(--border); }
+  .algo-desc { max-height: none; border-right: 0; border-bottom: 0; }
   .algo-desc-scroll { overflow-y: visible; }
   .algo-workspace { min-height: 660px; }
 }
@@ -2788,12 +2792,11 @@ body.route-xfade-on .rv { opacity: 1 !important; transform: none !important; ani
 }
 .algo-desc,
 .algo-workspace {
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-l);
   box-shadow: var(--shadow-s);
   overflow: hidden;
 }
-.algo-desc { border-right: 1px solid var(--border); }
 .algo-desc-tabs,
 .algo-code-head {
   background: var(--glass);
