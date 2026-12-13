@@ -1228,8 +1228,9 @@ const reqLog = [];
       /两数之和/.test(txt(".algo-title-row")) && /简单/.test(txt(".algo-title-row")) &&
       /返回题库/.test(txt(".algo-back")) && W.location.hash === "#/bank/two-sum",
       txt(".algo-title-row").slice(0, 30));
-    ok("做题页只拉这道题所在的那一块分片",
-      reqLog.slice(mark).filter((u) => /data\/bank\/shard-\d+\.js$/.test(u)).length === 1,
+    ok("做题页只拉这道题所在的那一块分片（深链接按 id 哈希直接找分片，目录页一个不拉）",
+      reqLog.slice(mark).filter((u) => /data\/bank\/shard-\d+\.js$/.test(u)).length === 1 &&
+      reqLog.slice(mark).filter((u) => /data\/bank\/page-\d+\.js$/.test(u)).length === 0,
       reqLog.slice(mark).filter((u) => /data\/bank/.test(u)).join("，"));
     ok("C++ 默认只摆一个万能头 + 空函数，不再塞 int main / return",
       /#include <bits\/stdc\+\+\.h>/.test(edValue(W)) &&
@@ -1359,23 +1360,37 @@ const reqLog = [];
       $$(".algo-line").length === Math.min(60, bank.count) &&
       !!$('.nav-links a[href="#/bank"]'),
       bank ? bank.count + " 题 ｜ " + $$(".algo-line").length + " 行" : "没有目录");
-    ok("题库列表页只拉目录，不拉任何用例分片",
-      !reqLog.slice(mark).some((u) => /data\/bank\/shard-\d+\.js$/.test(u)),
+    ok("题库列表首屏只拉 index.js（前 60 题在里面），目录页与用例分片一个不拉",
+      !reqLog.slice(mark).some((u) => /data\/bank\/(shard-|page-)\d+\.js$/.test(u)) &&
+      !!bank && bank.rows.length === 60 && bank.count > 60,
       reqLog.slice(mark).filter((u) => /data\/bank/.test(u)).join("，") || "只拉了 index.js");
     const firstId = $$(".algo-line")[0] ? $$(".algo-line")[0].dataset.id : "";
+    /* 翻页：只多拉第 2 页目录，页面第一行变成第 61 题 */
+    const markPager = reqLog.length;
+    click($$(".algo-pager .algo-page-btn").find((a) => /下一页/.test(a.textContent)));
+    await sleep(1800);
+    ok("点「下一页」才拉第 2 页目录：60 行、第一行是第 61 题",
+      $$(".algo-line").length === 60 && /^61\./.test(txt(".algo-line-title")) &&
+      reqLog.slice(markPager).filter((u) => /data\/bank\/page-002\.js$/.test(u)).length === 1,
+      $$(".algo-line").length + " 行 ｜ " + reqLog.slice(markPager).filter((u) => /data\/bank/.test(u)).join("，"));
+    W.location.hash = "#/bank";
+    await sleep(1000);
+    ok("回到第 1 页：还是首屏那 60 题", $$(".algo-line").length === 60 && /^1\./.test(txt(".algo-line-title")), txt(".algo-line-title"));
     /* 搜索框：打一个「最」字回车，列表只剩标题里带「最」的题 */
+    const markSearch = reqLog.length;
     const qEl = $("#bankSearch");
     if (qEl) {
       qEl.value = "最";
       qEl.dispatchEvent(new W.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     }
-    await sleep(1000);
-    ok("题库搜索：回车后地址带 q，列表只剩匹配的题",
+    await sleep(2200);
+    ok("题库搜索：下拉其余目录页后本地过滤，地址带 q、列表只剩匹配的题",
       /q=/.test(W.location.hash) && $$(".algo-line").length > 0 &&
-      $$(".algo-line").every((el) => /最/.test(el.textContent)),
-      $$(".algo-line").length + " 行 ｜ " + W.location.hash);
+      $$(".algo-line").every((el) => /最/.test(el.textContent)) &&
+      reqLog.slice(markSearch).filter((u) => /data\/bank\/page-\d+\.js$/.test(u)).length > 0,
+      $$(".algo-line").length + " 行 ｜ 目录页 " + reqLog.slice(markSearch).filter((u) => /data\/bank\/page-/.test(u)).length + " 个");
     W.location.hash = "#/bank";
-    await sleep(1000);
+    await sleep(1200);
     ok("搜完回到全部：第一行是题号最小的那题", /^1\./.test(txt(".algo-line-title")), txt(".algo-line-title"));
     click($$(".algo-line")[0].querySelector(".algo-line-title"));
     await sleep(2200);

@@ -162,9 +162,21 @@ TS 先经 `ts-strip.js` 擦类型。题面 / 代码可拖分栏，代码 / 测�
 
 ## 大题库（导航「题库」#/bank）
 
-**大题库**就是导航「题库」的 `#/bank` 页面（旧「考试」页的题也在这里，见下一节），题目在
-`assets/data/bank/index.js`（目录）+ `assets/data/bank/shard-NNN.js`（每 10 题一个分片）。
-进列表只拉目录与界面；点开某题才拉那一块分片。**不要手改这些产物**：
+**大题库**就是导航「题库」的 `#/bank` 页面（旧「考试」页的题也在这里，见下一节）。
+题目按三层加载，每一层只带「现在看得到的那一点」（分层加载 + 读过的内容缓存）：
+
+| 层 | 文件 | 什么时候拉 | 大小 |
+| --- | --- | --- | --- |
+| ① 目录首页 | `assets/data/bank/index.js` | 进 `#/bank` | 5~6 KB：题数 / 题型计数 + **前 60 题** |
+| ② 其余目录页 | `assets/data/bank/page-NNN.js` | 翻到第几页拉第几页；搜索 / 筛选才拉全量 | 每页 ~5 KB（60 题） |
+| ③ 题目分片 | `assets/data/bank/shard-NNN.js` | 点开某题才拉它那一包（10 题的题面 / 用例 / 题解） | ~90 KB |
+
+- 分片号 = 题目 id 的 FNV-1a 哈希 % 分片数，所以 `#/bank/<id>` 深链接**不用先下目录**，算一下哈希就知道去哪个分片；
+- 读过的页面 / 分片由 Service Worker 缓存（`sw.js` 的 stale-while-revalidate：先出本地缓存、后台再更新），
+  第二次打开同一题是本地秒开；**没有自动全站预热** —— 没点开的内容不下一个字节。
+  要整站离线包时手动 `MIAO_OFFLINE.warmNow()`，清空 `MIAO_OFFLINE.clear()`。
+
+**不要手改这些产物**：
 
 ```
 dev/tools/bank/specs/*.js     出题稿：题面 + 输入生成器 + C++/Python 两份参考解（人 / 智能体写）
@@ -172,7 +184,7 @@ dev/tools/bank/specs/*.js     出题稿：题面 + 输入生成器 + C++/Python 
         ▼
 dev/tools/bank/build.js       本机 g++ / python3 逐条交叉验证 + 站内 cpp-sim / py-engine 抽样
         ▼
-assets/data/bank/index.js + shard-NNN.js    前端只读这些
+assets/data/bank/index.js + page-NNN.js + shard-NNN.js    前端只读这些
 ```
 
 出题合约（字段、类型、用例规模、自检口径）全写在 `dev/tools/bank/README.md`，加题只读那一份。

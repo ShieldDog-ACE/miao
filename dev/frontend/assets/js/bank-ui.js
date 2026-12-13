@@ -46,20 +46,36 @@
       app.innerHTML = '<div class="container"><div class="algo-empty">题库目录没加载上，刷新一次再试。</div></div>';
       return;
     }
+    var A = root.MIAO_API && root.MIAO_API.bank;
+    if (!A) {
+      app.innerHTML = '<div class="container"><div class="algo-empty">题库目录没加载上，刷新一次再试。</div></div>';
+      return;
+    }
     var q = String(params.q || "").trim();
     var curCat = params.cat || "", curDiff = params.diff || "";
-    var rows = d.rows.filter(function (r) {
-      if (curCat && r[2] !== curCat) return false;
-      if (curDiff && r[3] !== curDiff) return false;
-      if (q && String(r[1]).indexOf(q) < 0 && String(r[0]).indexOf(q) < 0 && String(r[5]) !== q) return false;
-      return true;
-    });
-    var pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-    var page = Math.min(pages, Math.max(1, parseInt(params.page, 10) || 1));
-    var slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    var filtering = !!(q || curCat || curDiff);
+    /* 不搜索 / 不筛选时：只渲染「当前这一页」那 60 行（其余页没下载）；
+       搜索 / 筛选时才用已拉下来的全量目录在本地过滤。 */
+    var rows, page, pages;
+    if (filtering) {
+      rows = A.rows().filter(function (r) {
+        if (curCat && r[2] !== curCat) return false;
+        if (curDiff && r[3] !== curDiff) return false;
+        if (q && String(r[1]).indexOf(q) < 0 && String(r[0]).indexOf(q) < 0 && String(r[5]) !== q) return false;
+        return true;
+      });
+      pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+      page = Math.min(pages, Math.max(1, parseInt(params.page, 10) || 1));
+    } else {
+      rows = null;
+      pages = d.pages;
+      page = Math.min(pages, Math.max(1, parseInt(params.page, 10) || 1));
+    }
+    var total = filtering ? (A.hasAllPages() ? rows.length : d.count) : d.count;
+    var slice = filtering ? rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : A.pageRows(page);
     var solved = results(), favList = favs();
     var solvedCount = 0;
-    d.rows.forEach(function (r) { if (solved[r[0]] && solved[r[0]].passed) solvedCount++; });
+    Object.keys(solved).forEach(function (id) { if (solved[id] && solved[id].passed) solvedCount++; });
 
     function chipLink(label, key, val) {
       var on = (key === "cat" ? curCat : curDiff) === val;
@@ -73,10 +89,10 @@
       return '<a class="algo-page-btn' + (on ? " on" : "") + '" href="' + bankHref(p) + '">' + esc(label) + "</a>";
     }
 
-    var topics = d.topics || [];
+    var topics = (d.topics || []).map(function (t) { return t.name || t; });
     var catGroup = '<div class="cat-group">' +
       '<div class="cat-head">' + chipLink("全部", "cat", "") +
-      '<span class="cat-note">共 ' + d.rows.length + " 题 ｜ 已过 " + solvedCount + "</span></div>" +
+      '<span class="cat-note">共 ' + total + " 题 ｜ 已过 " + solvedCount + "</span></div>" +
       '<div class="cat-body" id="bankCatBody"><div class="cat-row"><span class="cat-big">题型</span>' +
       topics.map(function (c) { return chipLink(c, "cat", c); }).join("") + "</div></div></div>";
     var diffChips = chipLink("全部难度", "diff", "") +
@@ -103,13 +119,16 @@
       '<div class="filter-bar algo-bank-search">' +
       '<input id="bankSearch" class="algo-search" type="search" value="' + esc(q) +
       '" placeholder="搜索题目（回车）" aria-label="搜索题目">' +
-      '<span class="algo-bank-hint">共 ' + rows.length + " 题</span></div>" +
+      '<span class="algo-bank-hint">' + (filtering
+        ? "筛出 " + rows.length + " 题"
+        : "第 " + page + " / " + pages + " 页 · 共 " + d.count + " 题 · 每页 " + PAGE_SIZE + " 题") +
+      "</span></div>" +
       '<div class="filter-bar">' + catGroup + "</div>" +
       '<div class="filter-bar" style="margin-top:-6px">' + diffChips + "</div>" +
       '<div id="bankList">' + (slice.length
         ? '<div class="algo-lines">' + slice.map(rowHtml).join("") + "</div>"
         : '<div class="empty">这个筛选下还没有题</div>') + "</div>" +
-      (rows.length > PAGE_SIZE
+      (pages > 1
         ? '<div class="algo-pager">' + pagerLink("上一页", Math.max(1, page - 1), false) +
           '<span class="algo-page-info">第 ' + page + " / " + pages + " 页</span>" +
           pagerLink("下一页", Math.min(pages, page + 1), false) + "</div>"

@@ -1,17 +1,15 @@
 /* 喵站 · 离线缓存（Service Worker 的页面侧）
  *
- * 这一份只干三件事，正文怎么加载不归它管：
- *   1. 注册 sw.js —— 外壳与读过的文档从 Cache Storage 出，二次打开不用再跑一遍网络；
- *   2. 把「全站要缓存什么」列成清单发给 Service Worker，由它一份一份慢慢收；
- *      当前打开的那门课排在最前，视频和音频排在最后；
- *   3. 读者一有真动作（换章、翻页、打字、滚动、播视频），立刻发 miao-priority，
- *      Service Worker 会把正在跑的预热请求 abort 掉 —— 带宽永远先给读者要看的东西。
+ * 这一份现在只干两件事（分层加载口径）：
+ *   1. 注册 sw.js —— 读过的外壳 / 正文分片 / 题库分片都由 Service Worker 缓存
+ *      （stale-while-revalidate：先出本地缓存，再后台悄悄更新），第二次打开秒开；
+ *   2. 保留「整站离线包」的手动入口 MIAO_OFFLINE.warmNow()（默认不再自动跑）：
+ *      以前页面空闲后会把全站文档慢慢收下来，现在改成「只缓存看过的」——
+ *      不点开的内容不下一个字节，把带宽和存储留给读者真正要看的那一小部分。
  *
- * 不抢带宽的边界：
- *   · 页面加载完先空 8 秒，而且最近 8 秒有过操作就不开始；
- *   · 页面在后台（切标签页）不开始，也不续；
- *   · 手机开了省流量或只有 2G/慢 2G 时，只注册外壳，不发预热清单；
- *   · 读者一操作就暂停，忙完继续；视频/音频之间还各歇 1.2–2.5 秒。
+ * 手动整站离线（可选）：控制台 `MIAO_OFFLINE.warmNow()`；清空 `MIAO_OFFLINE.clear()`。
+ * 读者一有真动作（换章、翻页、打字、滚动、播视频）依旧发 miao-priority，
+ * 让手动预热把带宽先让出来。
  *
  * 浏览器只允许 Service Worker 在 https 或 localhost 上用；双击 index.html（file://）
  * 会直接跳过，站点照旧能开，只是没有这份缓存。
@@ -366,12 +364,6 @@
 
   bind();      /* 先接上动作监听：无论要不要预热，读者一动手都得能叫停 */
 
-  /* 注册成功了才去建清单：http 非 localhost 这类场合 register 会失败，
-     那时连 enwords 的 168 KB 都不该白拉。 */
-  swReady.then(function (reg) {
-    if (!reg || disabled) return;
-    var startBuild = function () { setTimeout(build, 4000); };
-    if (root.document && root.document.readyState === "complete") startBuild();
-    else root.addEventListener("load", startBuild, false);
-  });
+  /* 不再自动建全站清单 / 自动预热：只靠 Service Worker 缓存「读过的那部分」。
+     想整站离线再手动 MIAO_OFFLINE.warmNow()（它会建清单并开跑）。 */
 })(window);

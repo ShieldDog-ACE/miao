@@ -15,8 +15,9 @@
  */
 "use strict";
 
-/* v2：编辑器换 One Dark Pro 配色 + 字号 21 + 题面可拉回（2026-12-12） */
-var VERSION = "v45";
+/* v46：题库目录按 60 题一页分层加载；SW 依旧 stale-while-revalidate —— 看过的分片 / 目录页
+   第二次直接从 Cache Storage 出（秒开），后台再悄悄更新；不再自动全站预热（只缓存看过的）。 */
+var VERSION = "v46";
 var SHELL_CACHE = "miao-shell-" + VERSION;
 var DOC_CACHE = "miao-doc-" + VERSION;
 var MEDIA_CACHE = "miao-media-" + VERSION;

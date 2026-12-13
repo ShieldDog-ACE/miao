@@ -2261,9 +2261,15 @@
         try { await BE.loadChapter(s[1], s[2]); }       // 游客也可读；这一条只拉骨架 + 这一章的分片
         catch (e) { toast(e.message || "本章加载失败"); }
       } else if (s[0] === "bank") {
-        /* 列表页只要目录 + 界面；做题页再把这道题所属的分片拉下来 */
+        /* 列表页：只拉当前这一页目录（搜索 / 筛选才拉全量目录）；做题页：只拉这道题的分片 */
         await API.ensureBank(!!s[1]);
         if (s[1]) await API.ensureBankProblem(decodeURIComponent(s[1]));
+        else {
+          if ((r.params.q || r.params.cat || r.params.diff) && !API.bank.hasAllPages()) {
+            app.innerHTML = '<div class="container"><div class="empty">正在检索题库…</div></div>';
+          }
+          await API.ensureBankList(r.params);
+        }
       }
       else if (s[0] === "video") {
         await API.ensureVideos();                       // 数据在前、界面在后；拉成功之前 MIAO_VIDEO_UI 不存在

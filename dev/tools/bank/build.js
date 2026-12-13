@@ -193,19 +193,32 @@ async function main() {
   }
 
   /* ---------- 写文件 ---------- */
-  fs.mkdirSync(lib.DATA_DIR, { recursive: true });
-  for (const f of fs.readdirSync(lib.DATA_DIR)) {
-    if (/^(index\.js|shard-\d+\.js)$/.test(f)) fs.unlinkSync(path.join(lib.DATA_DIR, f));
+  /* 两个分层决定：
+     ① 分片用「id 的 FNV-1a 哈希 % 分片数」定位 —— 深链接 #/bank/<id> 不用先下目录，
+        算一下哈希就知道去哪个 shard 文件取题；
+     ② 目录按 60 题一页切开 —— index.js 只带第一页 + 题数 / 题型计数，翻页才拉 page-NNN.js。 */
+  function shardOf(id, shardCount) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0) % shardCount;
   }
+  const PAGE_SIZE = 60;
+  const shardCount = Math.max(1, Math.ceil(fronts.length / SHARD_SIZE));
   const shards = [];
+  for (let i = 0; i < shardCount; i++) shards.push({ rows: [], problems: [], solutions: {} });
   fronts.forEach(function (it, i) {
     it.front.no = i + 1;
-    const shardIdx = Math.floor(i / SHARD_SIZE);
-    if (!shards[shardIdx]) shards[shardIdx] = { rows: [], problems: [], solutions: {} };
+    const shardIdx = shardOf(it.front.id, shardCount);
     shards[shardIdx].rows.push([it.front.id, it.front.title, it.front.topic, it.front.difficulty, shardIdx, it.front.no]);
     shards[shardIdx].problems.push(it.front);
     shards[shardIdx].solutions[it.front.id] = it.sol;
   });
+
+  fs.mkdirSync(lib.DATA_DIR, { recursive: true });
+  for (const f of fs.readdirSync(lib.DATA_DIR)) {
+    if (/^(index\.js|shard-\d+\.js|page-\d+\.js)$/.test(f)) fs.unlinkSync(path.join(lib.DATA_DIR, f));
+  }
+
   const indexRows = [];
   let shardBytes = 0;
   shards.forEach(function (s, idx) {
@@ -219,15 +232,39 @@ async function main() {
     s.rows.forEach(function (r) { indexRows.push(r); });
   });
   indexRows.sort(function (a, b) { return a[5] - b[5]; });
-  const topicsUsed = lib.TOPICS.filter(function (t) { return indexRows.some(function (r) { return r[2] === t; }); });
+
+  /* 目录分页：第一页塞进 index.js，其余一页一个文件 */
+  const pages = Math.max(1, Math.ceil(indexRows.length / PAGE_SIZE));
+  const pageChunks = [];
+  for (let i = 0; i < pages; i++) pageChunks.push(indexRows.slice(i * PAGE_SIZE, (i + 1) * PAGE_SIZE));
+  let pageBytes = 0;
+  for (let i = 1; i < pages; i++) {
+    const name = "page-" + String(i + 1).padStart(3, "0");
+    const body = HEADER +
+      "window.MIAO_BANK_PAGES = window.MIAO_BANK_PAGES || {};\n" +
+      "window.MIAO_BANK_PAGES[" + JSON.stringify(name.slice(5)) + "] = " + JSON.stringify(pageChunks[i]) + ";\n";
+    fs.writeFileSync(path.join(lib.DATA_DIR, name + ".js"), body);
+    pageBytes += Buffer.byteLength(body);
+  }
+  const countBy = function (key) {
+    const m = new Map();
+    indexRows.forEach(function (r) { const k = r[key]; m.set(k, (m.get(k) || 0) + 1); });
+    return m;
+  };
+  const topicCounts = countBy(2), diffCounts = countBy(3);
   const indexObj = {
-    version: 1,
+    version: 2,
     builtAt: new Date().toISOString().slice(0, 19).replace("T", " "),
     count: indexRows.length,
     shardSize: SHARD_SIZE,
     shards: shards.length,
-    topics: topicsUsed,
-    rows: indexRows
+    pageSize: PAGE_SIZE,
+    pages: pages,
+    topics: lib.TOPICS.filter(function (t) { return topicCounts.has(t); })
+      .map(function (t) { return { name: t, count: topicCounts.get(t) }; }),
+    diffs: lib.DIFFS.filter(function (d) { return diffCounts.has(d); })
+      .map(function (d) { return { name: d, count: diffCounts.get(d) }; }),
+    rows: pageChunks[0]
   };
   const indexBody = HEADER + "window.MIAO_BANK = " + JSON.stringify(indexObj) + ";\n";
   fs.writeFileSync(path.join(lib.DATA_DIR, "index.js"), indexBody);
@@ -235,8 +272,11 @@ async function main() {
     builtAt: indexObj.builtAt,
     problems: indexRows.length,
     shards: shards.length,
+    pages: pages,
     cases: casesTotal,
     dataBytes: bytesTotal,
+    indexBytes: Buffer.byteLength(indexBody),
+    pageBytes: pageBytes,
     files: files.map(function (f) { return path.basename(f); }),
     warnings: warnings
   }, null, 1));
@@ -249,13 +289,14 @@ async function main() {
   const sec = ((Date.now() - t0) / 1000).toFixed(0);
   console.log("\n✔ 构建完成：" + indexRows.length + " 题 ｜ " + shards.length + " 个分片 ｜ 用例 " + casesTotal +
     " 条 ｜ 用例数据 " + (bytesTotal / 1024 / 1024).toFixed(2) + " MB ｜ 分片文件 " +
-    (shardBytes / 1024 / 1024).toFixed(2) + " MB ｜ 用时 " + sec + "s");
+    (shardBytes / 1024 / 1024).toFixed(2) + " MB ｜ 目录 " + pages + " 页 ｜ 用时 " + sec + "s");
   if (inherited.items.length || inherited.skipped.length) {
     console.log("  从考试题库继承 " + inherited.items.length + " 题" +
       (inherited.skipped.length ? "（重复/缺题解而跳过 " + inherited.skipped.length + " 题：" +
         inherited.skipped.map(function (x) { return x.title + "（" + x.why + "）"; }).join("、") + "）" : ""));
   }
-  console.log("  目录页 " + (Math.round(Buffer.byteLength(indexBody) / 1024 * 10) / 10) + " KB ｜ 平均分片 " +
+  console.log("  首页目录 " + (Math.round(Buffer.byteLength(indexBody) / 1024 * 10) / 10) + " KB ｜ 其余 " + (pages - 1) +
+    " 页共 " + (Math.round(pageBytes / 1024 * 10) / 10) + " KB ｜ 平均分片 " +
     (Math.round(shardBytes / shards.length / 1024 * 10) / 10) + " KB");
   if (warnings.length) {
     console.log("  ⚠ " + warnings.length + " 题有警告（站内解释器支持面 / 期望值单一），明细在 data/bank/report.json");

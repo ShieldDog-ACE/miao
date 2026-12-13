@@ -40,7 +40,7 @@ const warns = [];
 function bad(msg) { fails.push(msg); }
 function warn(msg) { warns.push(msg); }
 
-/* ---------------- 1. 目录 ---------------- */
+/* ---------------- 1. 目录（分层：index.js 只带第一页 60 题） ---------------- */
 if (!fs.existsSync(path.join(BANK_DIR, "index.js"))) {
   console.log("✘ 题库分片还没构建：先跑 node dev/tools/bank/build.js");
   process.exit(1);
@@ -52,10 +52,40 @@ if (!BANK || !Array.isArray(BANK.rows)) {
   process.exit(1);
 }
 if (BANK.count < MIN_QUESTIONS) bad("题库只有 " + BANK.count + " 题，要求至少 " + MIN_QUESTIONS + " 题");
-if (BANK.rows.length !== BANK.count) bad("目录 count = " + BANK.count + "，但 rows 有 " + BANK.rows.length + " 行");
+if (!Number.isInteger(BANK.pageSize) || BANK.pageSize !== 60) bad("目录 pageSize 应该是 60，实际 " + BANK.pageSize);
+if (BANK.pages !== Math.max(1, Math.ceil(BANK.count / BANK.pageSize))) {
+  bad("目录 pages = " + BANK.pages + "，按 count/pageSize 应该是 " + Math.ceil(BANK.count / BANK.pageSize));
+}
+if (BANK.rows.length > BANK.pageSize) bad("index.js 里塞了 " + BANK.rows.length + " 行，超过一页 " + BANK.pageSize);
+if (BANK.rows.length !== Math.min(BANK.pageSize, BANK.count)) bad("index.js 第一页应该是 " + Math.min(BANK.pageSize, BANK.count) + " 行，实际 " + BANK.rows.length);
+
+/* 其余目录页（page-NNN.js）逐页加载：页数、每页行数、拼起来正好是全量且不重不漏 */
+const pageFiles = fs.readdirSync(BANK_DIR).filter(function (f) { return /^page-\d+\.js$/.test(f); }).sort();
+const expectPageFiles = Math.max(0, BANK.pages - 1);
+if (pageFiles.length !== expectPageFiles) bad("目录页文件 " + pageFiles.length + " 个，按 pages 应该是 " + expectPageFiles + " 个");
+pageFiles.forEach(function (f) { require(path.join(BANK_DIR, f)); });
+const PAGES = global.MIAO_BANK_PAGES || {};
+const allRows = (BANK.rows || []).slice();
+for (let n = 2; n <= BANK.pages; n++) {
+  const key = n < 10 ? "00" + n : n < 100 ? "0" + n : "" + n;
+  const rows = PAGES[key];
+  if (!Array.isArray(rows)) { bad("缺目录页：" + key); continue; }
+  const want = Math.min(BANK.pageSize, BANK.count - (n - 1) * BANK.pageSize);
+  if (rows.length !== want) bad("目录页 " + key + " 有 " + rows.length + " 行，应该是 " + want);
+  allRows.push.apply(allRows, rows);
+}
+if (allRows.length !== BANK.count) bad("目录页拼起来 " + allRows.length + " 行，count 是 " + BANK.count);
+
+/* 分片号 = id 的 FNV-1a 哈希 % 分片数（深链接靠它直接找分片，不用先下目录） */
+function shardOf(id, shardCount) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0) % Math.max(1, shardCount);
+}
+function pad3(n) { return n < 10 ? "00" + n : n < 100 ? "0" + n : "" + n; }
 
 const ids = new Set(), titles = new Map();
-BANK.rows.forEach(function (r, i) {
+allRows.forEach(function (r, i) {
   if (!Array.isArray(r) || r.length < 6) { bad("目录第 " + (i + 1) + " 行形状不对"); return; }
   if (ids.has(r[0])) bad("目录里 id 重复：" + r[0]);
   ids.add(r[0]);
@@ -64,7 +94,8 @@ BANK.rows.forEach(function (r, i) {
   else titles.set(tk, r[1]);
   if (lib.DIFFS.indexOf(r[3]) < 0) bad("难度不认识：" + r[0] + " / " + r[3]);
   if (lib.TOPICS.indexOf(r[2]) < 0) bad("题型不认识：" + r[0] + " / " + r[2]);
-  if (!Number.isInteger(r[4]) || r[4] < 0 || r[4] >= BANK.shards) bad("分片号越界：" + r[0]);
+  if (!Number.isInteger(r[4]) || r[4] !== shardOf(r[0], BANK.shards)) bad("分片号不对（应该 = id 哈希 % " + BANK.shards + "）：" + r[0] + " / " + r[4]);
+  if (!Number.isInteger(r[5]) || r[5] !== i + 1) bad("题号不连续：" + r[0] + " / " + r[5]);
 });
 
 /* ---------------- 2. 分片 ---------------- */
@@ -78,13 +109,16 @@ shardFiles.forEach(function (f) {
 const SHARDS = global.MIAO_BANK_SHARDS || {};
 
 const problems = [];
-BANK.rows.forEach(function (r) {
-  const name = "shard-" + (r[4] < 10 ? "00" + r[4] : r[4] < 100 ? "0" + r[4] : r[4]);
+const seenProblemIds = new Set();
+allRows.forEach(function (r) {
+  const name = "shard-" + pad3(r[4]);
   const s = SHARDS[name];
   if (!s) { bad("缺分片：" + name); return; }
   let found = null;
   (s.problems || []).forEach(function (p) { if (p.id === r[0]) found = p; });
   if (!found) { bad("分片 " + name + " 里没有题 " + r[0]); return; }
+  if (seenProblemIds.has(found.id)) bad("题 " + found.id + " 同时出现在多个分片");
+  seenProblemIds.add(found.id);
   if (!s.solutions || !s.solutions[r[0]]) bad("题 " + r[0] + " 没有题解");
   found._solution = s.solutions && s.solutions[r[0]];
   problems.push(found);
@@ -188,7 +222,7 @@ else {
 
 /* ---------------- 5. 汇总 ---------------- */
 const totalCases = problems.reduce(function (n, p) { return n + (p.tests ? p.tests.length : 0); }, 0);
-console.log("题库：" + BANK.count + " 题 ｜ " + BANK.shards + " 个分片 ｜ 用例 " + totalCases + " 条 ｜ 构建于 " + (BANK.builtAt || "?"));
+console.log("题库：" + BANK.count + " 题 ｜ 目录 " + BANK.pages + " 页（首页 " + (BANK.rows || []).length + " 行）｜ " + BANK.shards + " 个分片 ｜ 用例 " + totalCases + " 条 ｜ 构建于 " + (BANK.builtAt || "?"));
 if (warns.length) {
   console.log("\n⚠ " + warns.length + " 条警告（站内解释器支持面）：");
   warns.slice(0, 10).forEach(function (w) { console.log("   " + w); });

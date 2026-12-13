@@ -281,14 +281,22 @@
   }
 
   /* ---------------- 大题库（导航「题库」#/bank）----------------
-     和上面 13 题的「考试」是两套数据：
-       · 目录 assets/data/bank/index.js 只是 3000 行题目元信息（id / 标题 / 题型 / 难度 / 分片号），
-         进 #/bank 只拉这一份 + 题库界面；
-       · 做题页才按分片号拉 assets/data/bank/shard-NNN.js（一包 25 题：题面 + 用例 + 题解）。
-     这样看列表不会先把几十 MB 的用例全背下来。 */
-  var BANK = null, BANK_SHARDS = {};
+     分三层加载，每一层都只带「现在看得到的那点东西」：
+       ① assets/data/bank/index.js —— 题数 / 题型计数 + 目录第一页 60 题；
+       ② assets/data/bank/page-NNN.js —— 翻到第几页才拉那一页（60 题/页）；
+          搜索 / 筛选要全量时，才把其余目录页逐页拉下来（每页 ~5 KB）；
+       ③ assets/data/bank/shard-NNN.js —— 点开某题才拉它那一包（10 题的题面 / 用例 / 题解）。
+     分片号由题目 id 的 FNV-1a 哈希算出来，所以 #/bank/<id> 深链接不用先下目录。
+     看过的文件由 Service Worker 缓存（stale-while-revalidate），下一次直接本地出、秒开。 */
+  var BANK = null, BANK_SHARDS = {}, BANK_PAGE_ROWS = {}, BANK_PAGE_PROMISE = {};
   function bankCfg() { return (SITE && SITE.bank) || {}; }
+  function bankDir() { return bankCfg().dir || "assets/data/bank/"; }
   function pad3(n) { n = Number(n) || 0; return n < 10 ? "00" + n : (n < 100 ? "0" + n : "" + n); }
+  function bankShardOf(id, shardCount) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < String(id).length; i++) { h ^= String(id).charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0) % Math.max(1, shardCount || 1);
+  }
 
   function ensureBank(withEngine) {
     return ensureAlgoBank(withEngine).then(function () {
@@ -300,23 +308,69 @@
       }).then(function () {
         if (!root.MIAO_BANK_UI) throw new Error("题库界面没挂上：assets/js/bank-ui.js");
         BANK = root.MIAO_BANK;
+        BANK_PAGE_ROWS[1] = BANK.rows || [];
         return BANK;
       });
     });
   }
 
+  /* 拉目录的第 n 页（n=1 就在 index.js 里） */
+  function ensureBankPage(n) {
+    var page = Math.max(1, Math.min(BANK ? BANK.pages : 1, Number(n) || 1));
+    if (BANK_PAGE_ROWS[page]) return Promise.resolve(BANK_PAGE_ROWS[page]);
+    if (BANK_PAGE_PROMISE[page]) return BANK_PAGE_PROMISE[page];
+    var key = pad3(page);
+    BANK_PAGE_PROMISE[page] = loadJs(bankDir() + "page-" + key + ".js").then(function () {
+      var pages = root.MIAO_BANK_PAGES || {};
+      var rows = pages[key];
+      if (!rows) throw new Error("题库目录页没挂上：" + bankDir() + "page-" + key + ".js");
+      BANK_PAGE_ROWS[page] = rows;
+      return rows;
+    });
+    return BANK_PAGE_PROMISE[page];
+  }
+
+  function ensureAllBankPages() {
+    if (!BANK) return Promise.resolve([]);
+    var ps = [];
+    for (var i = 2; i <= BANK.pages; i++) ps.push(ensureBankPage(i));
+    return Promise.all(ps).then(bankRows);
+  }
+
+  /* 列表页要什么就拉什么：带搜索 / 题型 / 难度 → 全量目录；否则只拉当前这一页 */
+  function ensureBankList(params) {
+    return ensureBank(false).then(function (bank) {
+      params = params || {};
+      if (params.q || params.cat || params.diff) return ensureAllBankPages();
+      var page = Math.min(bank.pages, Math.max(1, parseInt(params.page, 10) || 1));
+      return ensureBankPage(page);
+    });
+  }
+
+  function bankRows() {
+    if (!BANK) return [];
+    var out = [];
+    for (var i = 1; i <= BANK.pages; i++) {
+      if (BANK_PAGE_ROWS[i]) out = out.concat(BANK_PAGE_ROWS[i]);
+    }
+    return out.sort(function (a, b) { return a[5] - b[5]; });
+  }
+  function bankPageRows(n) { return BANK_PAGE_ROWS[Number(n) || 1] || []; }
+  function bankHasAllPages() {
+    if (!BANK) return false;
+    for (var i = 2; i <= BANK.pages; i++) if (!BANK_PAGE_ROWS[i]) return false;
+    return true;
+  }
+
   /* 拉一道题所在的分片，把题目对象挂到 MIAO_BANK_PROBLEM、题解挂到 MIAO_BANK_SOLUTIONS。
-     做题页（algo-ui 的 vProblem）读的就是这两个全局，和考试那 13 题走同一套做题/判分界面。 */
+     做题页（algo-ui 的 vProblem）读的就是这两个全局。分片号 = id 哈希 % 分片数。 */
   function ensureBankProblem(id) {
     if (!BANK) return Promise.resolve(null);
-    var row = null;
-    (BANK.rows || []).forEach(function (r) { if (r[0] === id) row = r; });
-    if (!row) return Promise.resolve(null);
-    var name = "shard-" + pad3(row[4]);
-    var dir = bankCfg().dir || "assets/data/bank/";
-    var p = BANK_SHARDS[name] ? Promise.resolve(BANK_SHARDS[name]) : loadJs(dir + name + ".js").then(function () {
+    var shardIdx = bankShardOf(id, BANK.shards);
+    var name = "shard-" + pad3(shardIdx);
+    var p = BANK_SHARDS[name] ? Promise.resolve(BANK_SHARDS[name]) : loadJs(bankDir() + name + ".js").then(function () {
       var s = root.MIAO_BANK_SHARDS && root.MIAO_BANK_SHARDS[name];
-      if (!s) throw new Error("题库分片没挂上：" + dir + name + ".js");
+      if (!s) throw new Error("题库分片没挂上：" + bankDir() + name + ".js");
       BANK_SHARDS[name] = s;
       root.MIAO_BANK_SHARDS[name] = s;
       return s;
@@ -469,7 +523,16 @@
        ensureCourse 留作「整门课现在就全要」的兜底。课末考场的 ensureExam 已随界面一起删。 */
     ensureBoot: ensureBoot, ensureChapter: ensureChapter, ensureCourse: ensureCourse,
     ensureVideos: ensureVideos, ensureAlgoBank: ensureAlgoBank,
-    ensureBank: ensureBank, ensureBankProblem: ensureBankProblem, bankShards: function () { return Object.keys(BANK_SHARDS); },
+    ensureBank: ensureBank, ensureBankProblem: ensureBankProblem,
+    ensureBankList: ensureBankList, ensureBankPage: ensureBankPage, ensureAllBankPages: ensureAllBankPages,
+    bankShards: function () { return Object.keys(BANK_SHARDS); },
+    bank: {
+      index: function () { return BANK; },
+      rows: bankRows,
+      pageRows: bankPageRows,
+      hasAllPages: bankHasAllPages,
+      shardOf: function (id) { return BANK ? bankShardOf(id, BANK.shards) : null; }
+    },
     videoFavs: videoFavs, setVideoFavs: setVideoFavs,
     prefetchCourse: prefetchCourse, stopPrefetch: stopPrefetch, bodyReady: bodyReady,
     loadedScripts: function () { return Object.keys(LOADED); },
