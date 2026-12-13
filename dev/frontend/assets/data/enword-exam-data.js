@@ -2,7 +2,7 @@
  *
  * 每课一场（池子就是本课的词），第 22 课是 257 词混合大考；分值合计都验过等于 100。
  * 题型：mc 选择 / pick 听音选词 / fill 补字母 / spell 中译英默写 / match 五对连线。
- * 出题与判分在 assets/js/exam-en.js（pool=words 那一支）。
+ * 出题与判分器已随课末考场删除，这份数据暂留作历史底稿。
  */
 window.MIAO_ENW_EXAM = {
  "kind": "enword",

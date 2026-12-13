@@ -4,7 +4,7 @@
  * 也能用」这条直接弄破，进考场的体积账也全废 —— 见 dev/tools/_scratch/wasm-cpp-调研.md），
  * 所以这颗按钮做的是**站内模拟编译**：查「这份代码能不能被编译器接受」里那些不用类型系统也
  * 判得出来的形状 —— 括号与引号闭合、两句话之间少分号、有没有 main、用了没搬进来的名字。
- * 报错行号可点（走 exam-ui.js 那套 tb-jump，和 Python 沙箱同一个抓手）。
+ * 报错行号交给调用方渲染成可点按钮（原考场那套 tb-jump 已随界面删除）。
  *
  * 三条规矩：
  *   1) 宁可漏报，不许误报。读者被一条假错挡住，比少一条真错更伤。所以分号那条按 token 走而不
@@ -127,7 +127,7 @@
 
   /* ---------- 主入口 ----------
    * check(src, opts) → { problems, echo, lines, meta }
-   *   opts.jumpHtml(n) 可选：给「第 N 行」那颗可点按钮的 HTML（由 exam-ui.js 提供） */
+   *   opts.jumpHtml(n) 可选：给「第 N 行」那颗可点按钮的 HTML（由调用方提供） */
   function check(src, opts) {
     opts = opts || {};
     var s = String(src == null ? "" : src);
@@ -137,7 +137,10 @@
     if (hasBody && !/\bmain\s*\(/.test(code)) {
       errs.push({ line: 1, msg: "这份文件里没有 main —— 程序没有入口，链接器会报 undefined reference to main" });
     }
+    /* 万能头文件 bits/stdc++.h 一个就够：它把整张标准库都搬进来了，别再逐个子目录检查 */
+    var HAS_BITS = /#\s*include\s*<\s*bits\/stdc\+\+\.h\s*>/.test(s);
     NEED_INCLUDE.forEach(function (row) {
+      if (HAS_BITS) return;
       if (!row[0].test(code)) return;
       if (!new RegExp("#\\s*include\\s*<\\s*" + row[1] + "\\s*>").test(s)) {
         errs.push({ line: firstLineOf(s, row[0]), msg: "用了 " + row[2] + "，但没 #include <" + row[1] + ">" });

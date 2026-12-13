@@ -221,8 +221,181 @@
     };
   }
 
+
+  /* ---------------- C++：站内解释执行（与 Python 沙箱同一条路子，2026-12-12） ----------------
+     浏览器里没有编译器，也不再需要本机小助手（纯静态站点装不了、也起不来）。
+     判分器把用例的 JSON 实参转成解释器的值，直接喊读者写的那个函数，再把返回值深比较 ——
+     不生成判分 main、不 #define main、不落盘、不编译。C++ 与 Python 完全对称。 */
+  var CPP_STARTERS = {
+    "two-sum": "vector<int> two_sum(vector<int>& nums, int target) {\n    \n}\n",
+    "palindrome-number": "bool is_palindrome(int x) {\n    \n}\n",
+    "valid-parentheses": "bool is_valid(string s) {\n    \n}\n",
+    "merge-sorted-array": "vector<int> merge_sorted(vector<int>& a, vector<int>& b) {\n    \n}\n",
+    "binary-search": "int binary_search(vector<int>& nums, int target) {\n    \n}\n",
+    "climb-stairs": "int climb_stairs(int n) {\n    \n}\n",
+    "max-subarray": "int max_subarray(vector<int>& nums) {\n    \n}\n",
+    "longest-substring": "int length_of_longest_substring(string s) {\n    \n}\n",
+    "search-insert": "int search_insert(vector<int>& nums, int target) {\n    \n}\n",
+    "move-zeroes": "vector<int> move_zeroes(vector<int>& nums) {\n    \n}\n",
+    "merge-intervals": "vector<vector<int>> merge_intervals(vector<vector<int>>& intervals) {\n    \n}\n",
+    "trapping-rain-water": "int trap(vector<int>& height) {\n    \n}\n",
+    "longest-valid-parentheses": "int longest_valid_parentheses(string s) {\n    \n}\n"
+  };
+  function cppStarter(problem) {
+    /* 只摆一个万能头 + 读者要写的那个函数：不再塞 int main / return 这些壳子。
+       判分器本来就不跑 main，读者要的是一份能直接粘进题解的干净骨架。 */
+    var fn = CPP_STARTERS[problem.id] || problem.cppStarter || "";
+    return "#include <bits/stdc++.h>\nusing namespace std;\n\n" + fn;
+  }
+
+  /* 一条用例跑一次：死循环只拖死它自己，还能分开报「哪条没过」。
+     与 runCase（Python）同一口径：硬错（读不懂 / 没找到函数 / 步数掐断）整组停，
+     运行期错（越界、除以 0）只算这条不过。 */
+  /* 显示给读者的用时：按实测倍数折算回「本机 g++ 的时间刻度」。
+     原始耗时留着（rawMs），界面用 title 说明，绝不假装没折算过。 */
+  function cppSpeedFactor() {
+    var sp = root.MIAO_CPP_SPEED;
+    var f = sp && Number(sp.factor);
+    return f && f > 0 ? f : 1;
+  }
+  function cppShownMs(raw, f) {
+    if (!raw) return 0;
+    var v = raw / f;
+    if (v >= 10) return Math.round(v);
+    return Math.max(0.1, Math.round(v * 10) / 10);
+  }
+
+  function cppRun(problem, source, opts) {
+    opts = opts || {};
+    var SIM = root.MIAO_CPP_SIM;
+    if (!SIM) return { fatal: "C++ 解释器没加载上，刷新一次再试", cases: [], passed: false, passedCount: 0, total: 0, ms: 0 };
+    var tests = problem.tests || [];
+    var n = opts.samplesOnly ? Math.min(problem.samples || 0, tests.length) : tests.length;
+    var cases = [], fatal = null, totalMs = 0;
+    var factor = cppSpeedFactor();
+    for (var i = 0; i < n; i++) {
+      var t = tests[i];
+      var r = SIM.runCall(source, problem.fn, t.args, { maxSteps: opts.maxSteps || 3000000 });
+      totalMs += r.ms || 0;
+      if (!r.ok) {
+        /* steps 为 0：连函数体都没进去（语法 / 名字读不懂）—— 后面的用例必然一样，直接停 */
+        var hard = r.steps === 0 || /太多趟|被掐断/.test(r.error || "");
+        cases.push({ index: i, ok: false, error: r.error, line: r.line, ms: r.ms || 0 });
+        if (hard) { fatal = r.msg || r.error; break; }
+        continue;
+      }
+      var ok = deepEq(r.value, t.expect);
+      cases.push({
+        index: i, ok: ok, got: r.value, expect: t.expect,
+        error: ok ? "" : "返回值与预期不一致", ms: r.ms || 0, steps: r.steps
+      });
+    }
+    var passedCount = cases.filter(function (c) { return c.ok; }).length;
+    return {
+      fatal: fatal,
+      passed: !fatal && passedCount === n && n > 0,
+      passedCount: passedCount, total: n, samplesOnly: !!opts.samplesOnly,
+      cases: cases, ms: cppShownMs(totalMs, factor), rawMs: Math.round(totalMs), speedFactor: factor
+    };
+  }
+
+  /* ---------------- JavaScript / TypeScript：浏览器原生跑（2026-12-12） ----------------
+     JS 不需要转译，直接 new Function 取出读者写的那个函数；TS 先由 ts-strip.js 擦掉类型标注，
+     再走同一条路。两者都与 C++/Python 对称：一条用例跑一次、返回值深比较。 */
+  var JS_STARTERS = {
+    "two-sum": "function two_sum(nums, target) {\n    \n}\n",
+    "palindrome-number": "function is_palindrome(x) {\n    \n}\n",
+    "valid-parentheses": "function is_valid(s) {\n    \n}\n",
+    "merge-sorted-array": "function merge_sorted(a, b) {\n    \n}\n",
+    "binary-search": "function binary_search(nums, target) {\n    \n}\n",
+    "climb-stairs": "function climb_stairs(n) {\n    \n}\n",
+    "max-subarray": "function max_subarray(nums) {\n    \n}\n",
+    "longest-substring": "function length_of_longest_substring(s) {\n    \n}\n",
+    "search-insert": "function search_insert(nums, target) {\n    \n}\n",
+    "move-zeroes": "function move_zeroes(nums) {\n    \n}\n",
+    "merge-intervals": "function merge_intervals(intervals) {\n    \n}\n",
+    "trapping-rain-water": "function trap(height) {\n    \n}\n",
+    "longest-valid-parentheses": "function longest_valid_parentheses(s) {\n    \n}\n"
+  };
+  var TS_SIGNATURES = {
+    "two-sum": "function two_sum(nums: number[], target: number): number[] {\n    \n}\n",
+    "palindrome-number": "function is_palindrome(x: number): boolean {\n    \n}\n",
+    "valid-parentheses": "function is_valid(s: string): boolean {\n    \n}\n",
+    "merge-sorted-array": "function merge_sorted(a: number[], b: number[]): number[] {\n    \n}\n",
+    "binary-search": "function binary_search(nums: number[], target: number): number {\n    \n}\n",
+    "climb-stairs": "function climb_stairs(n: number): number {\n    \n}\n",
+    "max-subarray": "function max_subarray(nums: number[]): number {\n    \n}\n",
+    "longest-substring": "function length_of_longest_substring(s: string): number {\n    \n}\n",
+    "search-insert": "function search_insert(nums: number[], target: number): number {\n    \n}\n",
+    "move-zeroes": "function move_zeroes(nums: number[]): number[] {\n    \n}\n",
+    "merge-intervals": "function merge_intervals(intervals: number[][]): number[][] {\n    \n}\n",
+    "trapping-rain-water": "function trap(height: number[]): number {\n    \n}\n",
+    "longest-valid-parentheses": "function longest_valid_parentheses(s: string): number {\n    \n}\n"
+  };
+  function starterOf(lang, problem) {
+    if (lang === "js") return JS_STARTERS[problem.id] || problem.jsStarter || "// 这道题还没有 JavaScript 骨架\n";
+    if (lang === "ts") return TS_SIGNATURES[problem.id] || problem.tsStarter || "// 这道题还没有 TypeScript 骨架\n";
+    return problem.starter || "";
+  }
+
+  function deepCopyArgs(args) {
+    try { return JSON.parse(JSON.stringify(args || [])); } catch (e) { return (args || []).slice(); }
+  }
+  function nowMs() {
+    var p = root.performance;
+    return p && typeof p.now === "function" ? p.now() : Date.now();
+  }
+  function roundMs(v) { return v >= 10 ? Math.round(v) : Math.round(v * 100) / 100; }
+
+  function jsRun(problem, source, opts) {
+    opts = opts || {};
+    var tests = problem.tests || [];
+    var n = opts.samplesOnly ? Math.min(problem.samples || 0, tests.length) : tests.length;
+    var fn;
+    try {
+      fn = (new Function(String(source == null ? "" : source) + "\n;return typeof " + problem.fn +
+        " === \"function\" ? " + problem.fn + " : undefined;"))();
+    } catch (e) {
+      return { fatal: "语法错误：" + (e && e.message || e), cases: [], passed: false, passedCount: 0, total: n, ms: 0 };
+    }
+    if (typeof fn !== "function") {
+      return {
+        fatal: "没找到函数 " + problem.fn + " —— 题面要求实现的是 " + problem.fn + "(...)",
+        cases: [], passed: false, passedCount: 0, total: n, ms: 0
+      };
+    }
+    var cases = [], totalMs = 0;
+    for (var i = 0; i < n; i++) {
+      var t = tests[i], args = deepCopyArgs(t.args), t0 = nowMs(), got, err = "";
+      try { got = fn.apply(null, args); } catch (e) { err = String(e && e.message || e); }
+      var took = roundMs(nowMs() - t0);
+      totalMs += took;
+      if (err) { cases.push({ index: i, ok: false, error: "运行时出错：" + err, ms: took }); continue; }
+      if (got === undefined && problem.returnsVoid) got = args[0];
+      var ok = deepEq(got, t.expect);
+      cases.push({ index: i, ok: ok, got: got, expect: t.expect, error: ok ? "" : "返回值与预期不一致", ms: took });
+    }
+    var passedCount = cases.filter(function (c) { return c.ok; }).length;
+    return {
+      passed: passedCount === n && n > 0, passedCount: passedCount, total: n,
+      samplesOnly: !!opts.samplesOnly, cases: cases, ms: roundMs(totalMs)
+    };
+  }
+
+  function tsRun(problem, source, opts) {
+    var S = root.MIAO_TS_STRIP;
+    if (!S) return { fatal: "TypeScript 转译器没加载上，刷新一次再试", cases: [], passed: false, passedCount: 0, total: 0, ms: 0 };
+    var r = S.run(source);
+    if (r.error) return { fatal: "TypeScript 转译失败：" + r.error, cases: [], passed: false, passedCount: 0, total: 0, ms: 0 };
+    var out = jsRun(problem, r.code, opts);
+    if (out.fatal) out.fatal = out.fatal.replace(/^语法错误：/, "TypeScript 转成 JavaScript 后语法不对：");
+    return out;
+  }
+
   var api = {
     run: run, runCase: runCase, pyLit: pyLit, deepEq: deepEq,
+    cppStarter: cppStarter, cppRun: cppRun, starterOf: starterOf,
+    jsRun: jsRun, tsRun: tsRun,
     estimateBytes: estimateBytes, memoryText: memoryText
   };
   root.MIAO_ALGO_JUDGE = api;

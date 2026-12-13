@@ -373,7 +373,7 @@ function emitData() {
  * 改内容改那六份，再跑 \`node dev/tools/enword-gen.js\` 重生成这一份。
  * 单词音频在 assets/audio/words/<单词小写>.mp3，整句音频在 assets/audio/sents/<单词小写>.mp3，
  * 都由 dev/tools/enword-tts.py 生成（IndexTTS-2.5 · voice_09）。
- * 考卷规格在 assets/data/enword-exam-data.js，出题与判分在 assets/js/exam-en.js。
+ * 考卷规格在 assets/data/enword-exam-data.js；出题界面已删，这里只留规格生成口径。
  */\n`;
   const body = "window.MIAO_ENW = " + JSON.stringify(pack, null, 1) + ";\n";
   return head + body;
@@ -383,7 +383,7 @@ function emitExam() {
  *
  * 每课一场（池子就是本课的词），第 22 课是 ${TOTAL_WORDS} 词混合大考；分值合计都验过等于 100。
  * 题型：mc 选择 / pick 听音选词 / fill 补字母 / spell 中译英默写 / match 五对连线。
- * 出题与判分在 assets/js/exam-en.js（pool=words 那一支）。
+ * 出题与判分器 exam-en.js 已随课末考场删除，这份工具留作出题数据底稿。
  */\n`;
   const payload = { kind: "enword", pass: 60, papers: examPapers };
   return head + "window.MIAO_ENW_EXAM = " + JSON.stringify(payload, null, 1) + ";\n";

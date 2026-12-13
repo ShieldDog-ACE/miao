@@ -252,8 +252,8 @@
     params = params || {};
     var cat = params.cat || "";
     LAST.view = "list"; LAST.el = el; LAST.params = params;
-    var catOpen = true;
-    try { catOpen = JSON.parse(localStorage.getItem("miao_catOpen") || "true") !== false; } catch (e) { catOpen = true; }
+    var catOpen = false;
+    try { catOpen = JSON.parse(localStorage.getItem("miao_catOpen") || "false") !== false; } catch (e) { catOpen = false; }
     var list = videoListFor(cat);
     /* 筛法全走链接：能前进后退、能右键新开；点亮着的那个分类就是取消它 */
     function href2(c2) {
@@ -387,7 +387,7 @@
       '<div class="v-mark" aria-hidden="true">' +
       '<svg viewBox="0 0 32 32" width="20" height="20"><circle cx="16" cy="16" r="15" fill="#e75490"></circle>' +
       '<text x="16" y="21" font-size="13" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="bold">喵</text></svg>' +
-      "<b>喵站</b><span>MIAO&nbsp;DEV</span></div>" +
+      "<b>MiaoStation</b></div>" +
       "</div>" +
 
       '<div class="v-after">' +

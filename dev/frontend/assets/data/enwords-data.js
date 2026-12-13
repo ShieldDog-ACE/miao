@@ -4,7 +4,7 @@
  * 改内容改那六份，再跑 `node dev/tools/enword-gen.js` 重生成这一份。
  * 单词音频在 assets/audio/words/<单词小写>.mp3，整句音频在 assets/audio/sents/<单词小写>.mp3，
  * 都由 dev/tools/enword-tts.py 生成（IndexTTS-2.5 · voice_09）。
- * 考卷规格在 assets/data/enword-exam-data.js，出题与判分在 assets/js/exam-en.js。
+ * 考卷规格在 assets/data/enword-exam-data.js；出题与判分器已随课末考场删除。
  */
 window.MIAO_ENW = {
  "words": [

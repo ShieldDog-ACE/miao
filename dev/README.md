@@ -56,7 +56,7 @@ dev/
 ├── tests/
 │   ├── run.sh               ← 唯一的回归入口（下面全部串着跑）
 │   ├── ui-e2e.js            ← jsdom 走读者路径：238 项，含「零 /api」、12 条按需加载请求账与算法题库
-│   ├── algo-test.js         ← 算法题库 13 题 / 78 条用例：参考解全过、骨架过不了、错误分支
+│   ├── algo-test.js         ← 算法题库 13 题 / 78 条用例：Python 与 C++ 双份参考解全过、骨架过不了、错误分支
 │   ├── engine-test.js       ← 正文 python 段逐段与本机 CPython 比 stdout
 │   ├── exam-test.js         ← Python 45 场 + 字母音标 3 场：参考解/合法写法/宽松写法/错解
 │   ├── enword-test.js       ← 英语入门 22 场：分值、题数、空卷 0 分、错一个字母必须挂、挖空不许有第二个答案
@@ -127,7 +127,8 @@ node dev/tools/enword-words.js "$MIAO_ENWORDS_JSON"                             
      判分先按独行 `//` 取出读者自己写的那一段、再剥注释 —— 把条件抄进注释不白拿分；
      只有「写编译命令」「记观察到的报错」这种判的不是程序本体的条件才配 `acceptOn:"buffer"`。
      顶上两颗按钮都是真的：`cpp-compile.js` 查形状（括号 / 少分号 / 没 main / 没搬头，报「真编译还要过类型检查，这一步站内不做」），
-     `cpp-sim.js` 是站内写的 C++ 子集机器，27 例与本机 g++ 的 stdout 逐拍逐字一致（`node dev/tests/cpp-sim-test.js`）。
+     `cpp-sim.js` 是站内写的 C++ 子集机器，27 例与本机 g++ 的 stdout 逐拍逐字一致（`node dev/tests/cpp-sim-test.js`）；
+     算法题库的 C++ 也由它解释执行（`runCall`），速度实测见 `dev/tools/bench-cpp-sim.js`。
      旧的选择 / 填空 / 勾线形状仍留在笔试引擎里（`gradePaper` + 卡片界面），是给以后 java / c / 汇编这类课用的，
      但 C++ 的卷上不许再出现 —— 闸逐场判形状。
 2. **考卷**：题数据写成一份文件，在登记里填 `examFiles` 与 `engine`（`code` / `paper` / `en` / `enword`，留空就是不排考）；
@@ -143,26 +144,59 @@ node dev/tools/enword-words.js "$MIAO_ENWORDS_JSON"                             
 5. 沙箱不支持的语法（`yield` / `async` / `match`）会在终端明说「超出沙箱范围」，不许静默错判 ——
    要扩展语法就改 `py-engine.js` / `py-runtime.js`，但必须保证对拍仍然全绿。
 
-## 加一道算法题（导航「考试」的题库）
+## 旧「考试」页已并入题库
 
-题库与课末考试是**两套**东西：课末考试按课程 / 章节排，算法题库是独立的 `#/exams` 列表与 `#/exams/<id>` 做题页。
-题目在 `assets/data/algo-exam-data.js` 的 `window.MIAO_ALGO.problems` 里加一条，字段口径写在文件头：
+`#/exams` 列表 / 做题页整体下线，导航里的「考试」退回占位入口（点了给「功能筹备中」提示），
+老地址 `#/exams` 自动送到 `#/bank`。原来的 13 道题由 `dev/tools/bank/build.js` 在构建时**继承**进题库
+（题面、两种方法的题解、C++/Python/JS 三份代码原样搬，不二次生成）：id 或标题与题库已有题重复的不继承
+（12 道里继承 7 道，移动零 / 合并两个有序数组 / 最大子数组和 / 搜索插入位置 / 接雨水 / 最长有效括号 因为重复被跳过）。
+数据源 `assets/data/algo-exam-data.js` 与 `algo-solutions.js` 只给构建器读，浏览器不再加载它们；
+`node dev/tests/algo-test.js` 仍拿它们当「继承源」回归检查。
 
-- `id` 只用小写字母 / 数字 / 短横线；`no` 连号；`difficulty` 只能是简单 / 中等 / 困难；
-  `lang` 是分类，只能是 python3 / c / c++ / ts / java；`fn` 是读者要实现的函数名；`samples` 之前的前几条是公开样例，其余是隐藏用例；
-- `tests[].args` 只放数字 / 文本 / 布尔 / None / 数组，判分器把它们转成 Python 实参；
-  `tests[].expect` 做 JSON 深比较（顺序不同不算对）；
-- `reference` 是参考解，只给回归器用，界面不展示。**加完必须跑 `node dev/tests/algo-test.js`**：
-  参考解要全过、starter 单独跑要过不了、题号与 id 不许撞。
-
-做题页照力扣那两栏：左边「题目描述」（示例与提示只放文字，不做卡片），右边代码栏的顶栏右上角是
-「重置 / 运行·提交一组」、全屏与折叠，以及语言选择（默认 C++，可切 Python 3）。C++ 需要用户本地编译器，
-运行会打开 Linux / Windows / macOS 三套命令并可下载 main.cpp；Python 3 走浏览器沙箱。题面 / 代码可拖分栏，代码 / 测试面板可拖高度。
+做题页照力扣那两栏：左边「题目描述 / 题解 / 运行记录」三页签（示例与提示只放文字，不做卡片），
+右边代码栏的顶栏右上角是「重置 / 运行·提交一组」、全屏与折叠，以及语言选择（默认 C++，可切 Python 3 /
+JavaScript / TypeScript）。C++ 走站内 `cpp-sim.js` 解释器、Python 3 走浏览器沙箱、JS 用浏览器原生、
+TS 先经 `ts-strip.js` 擦类型。题面 / 代码可拖分栏，代码 / 测试面板可拖高度。
 测试用例是 Case 标签 + 参数输入；测试结果按力扣样张：通过 / 执行用时 + Case 标签 + 输入 / 输出 / 预期结果。
+一条用例跑一次沙箱（一条死循环不会拖死后面）；内存仍在内部估算（对象图 + 源码 + 实参），界面只报数字。
 
-判分口径：一条用例跑一次沙箱（一条死循环不会拖死后面），`用时` 是这次运行的墙钟毫秒；
-`内存` 仍在内部估算（对象图 + 源码 + 实参），但界面不再展示，也不再出现在结果里。
-没有通过率、企业标签、打卡日历与排行榜 —— 这是本轮明确砍掉的部分。
+## 大题库（导航「题库」#/bank）
+
+**大题库**就是导航「题库」的 `#/bank` 页面（旧「考试」页的题也在这里，见下一节），题目在
+`assets/data/bank/index.js`（目录）+ `assets/data/bank/shard-NNN.js`（每 10 题一个分片）。
+进列表只拉目录与界面；点开某题才拉那一块分片。**不要手改这些产物**：
+
+```
+dev/tools/bank/specs/*.js     出题稿：题面 + 输入生成器 + C++/Python 两份参考解（人 / 智能体写）
+        │  node dev/tools/bank/check.js dev/tools/bank/specs/<文件>.js    ← 写题时反复跑，必须全绿
+        ▼
+dev/tools/bank/build.js       本机 g++ / python3 逐条交叉验证 + 站内 cpp-sim / py-engine 抽样
+        ▼
+assets/data/bank/index.js + shard-NNN.js    前端只读这些
+```
+
+出题合约（字段、类型、用例规模、自检口径）全写在 `dev/tools/bank/README.md`，加题只读那一份。
+要点：
+
+- 一份 spec 一个题型、20~40 题；每道题必须给 `gen`（确定性输入生成器）与 `edges`（前 3 条就是公开样例）；
+- 用例 **32~1000 条**（默认 32）：构建时用本机真 g++ 编译 C++ 参考解、真 python3 跑 Python 参考解，
+  对每一条用例逐条比返回值 —— 两边必须一致，期望值取 C++ 的；任何一条不一致就不许出产物；
+- 再用站内 cpp-sim / py-engine 抽 5 条用例跑一遍，保证「站里这份解释器也执行得了这份解」；
+  跑不动的（解释器支持面）记成警告，结果对不上记成失败；
+- 类型只有 `int / long long / bool / string` 与它们的数组 / 二维数组（判分器 JSON 深比较，没有浮点与指针）；
+- 分片超过 400 KB、题目标题 / id 重复、题面一字不差、用例重复，`build.js` 与回归都会红。
+
+改完题库要重跑构建（**构建期间不要有智能体在跑 check.js**，两边共用 `.tmp/`）：
+
+```bash
+node dev/tools/bank/build.js            # 全量构建（没有真 g++ / python3 的机器做不了）
+node dev/tests/bank-test.js             # 结构闸 + 站内真判分器抽验（run.sh 里已接）
+```
+
+做题页复用考试那套界面（`algo-ui.js` 的 `vProblem`）：题面 / 题解 / 运行记录三页签、编辑器、
+判分器、运行记录全一样。区别只有：题库题的题解统一给 C++ 与 Python 3 两份代码（JS / TS 读者
+看 C++ 版并明说），做题页左上多一条「← 返回题库」。运行 / 提交跑全部用例；结果页签超过 30 条时
+只摆失败的那几条，头部写「共 N 条用例 · 通过 M 条」。
 
 ## 判分与存储的实情
 

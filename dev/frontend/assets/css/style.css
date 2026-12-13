@@ -11,7 +11,7 @@
    ============================================ */
 
 :root {
-  --fs-base: 18px;
+  --fs-base: 12px;
   --font: "Inter", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
   --mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
@@ -27,6 +27,7 @@
   --bg-soft: #f5f6f8;
   --bg-mute: #eceef2;
   --panel: #ffffff;
+  --block: #eef0f4;          /* 分区块：比面板底色深一档，用来代替分割线 */
   --border: #e3e5ea;
   --border-strong: #c6cbd6;
   --text: #1d1f24;
@@ -102,6 +103,7 @@
   --bg-soft: #252526;
   --bg-mute: #2d2d30;
   --panel: #232327;
+  --block: #2c2e34;          /* 分区块：深色下比面板更沉一档 */
   --border: #3c3c3c;
   --border-strong: #55565c;
   --text: #dadade;
@@ -174,6 +176,7 @@
   --bg-soft: #fdf2f6;
   --bg-mute: #faf3f6;
   --panel: #ffffff;
+  --block: #fbe9f1;          /* 分区块：粉底上的一层浅粉 */
   --border: #f5d3dd;
   --border-strong: #f4a7b9;
   --text: #333333;
@@ -257,6 +260,7 @@
   --bg-mute: #ececef;
   --panel: #ffffff;
   --border: #e8e8ed;
+  --block: #ebecef;          /* 分区块：苹果风浅色下的一层灰 */
   --border-strong: #d2d2d7;
   --text: #1d1d1f;
   --text-2: #6e6e73;
@@ -342,6 +346,7 @@
   --bg-mute: #2a2a2f;
   --panel: #1d1d21;
   --border: #323238;
+  --block: #26262b;          /* 分区块：苹果风深色下更沉一档 */
   --border-strong: #46464c;
   --text: #f5f5f7;
   --text-2: #a1a1a6;
@@ -1211,47 +1216,17 @@ body.exam-mode header.nav, body.exam-mode footer { display: none; }
 .crumb-btn:hover { color: var(--text); border-color: var(--border-strong); }
 .crumb-btn.on { color: var(--accent); border-color: var(--accent); }
 
-/* ---- 编辑器：题面那几行 # 注释就在 textarea 里（exam-ui.js 锁区），下面只有行号列 + 叠层 ---- */
-/* 编辑器宿主：overflow 必须 clip 在自己这一格里。
-   上一版没框住：.ed 的高度由行号列（gutter）的内容撑出来，题面一长（c06 十五行 + 字号 19）
-   就顶穿宿主，绝对定位的 textarea 与它的横向滚动条画到下面那条页签栏上 —— 他说的「横杠优先级高、会穿模」。 */
-.ide-editor { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--ide-bg); }
-
-/* 代码区：行号列 + 相对定位的叠层（当前行 → 着色层 → 透明 textarea） */
-.ide-code-row { flex: 1 1 auto; display: flex; min-height: 0; }
-.gt-code {
-  flex: 0 0 auto; margin: 0; padding: var(--ide-pad-v) 0; overflow: hidden;
-  font-family: var(--mono); font-size: var(--ide-fs); line-height: var(--ide-lh);
-  color: var(--text-3); background: var(--ide-bg); user-select: none; min-width: 3.2ch;
+/* ---- 编辑器：Monaco（VS Code 的开源编辑器内核） ----
+   code-editor.js 只给一个容器；行号、当前行、着色、光标、折叠、补全、查找替换
+   全由 Monaco 渲染。宿主必须把高度夹死，别再让内容把下面的面板顶穿。 */
+.ide-editor { flex: 1 1 auto; min-height: 0; overflow: hidden; background: var(--ide-bg); }
+.ed { display: block; width: 100%; height: 100%; min-height: 0; flex: 1 1 auto; background: var(--ide-bg); }
+.ed .monaco-editor { width: 100%; height: 100%; }
+.ed-loading, .ed-error {
+  display: flex; align-items: center; justify-content: center; height: 100%;
+  color: var(--text-3); font-size: .8rem; padding: 12px; text-align: center;
 }
-.gt-code .ln { display: block; padding: 0 12px 0 16px; text-align: right; font-style: normal; white-space: pre; }
-.gt-code .ln.cur { color: var(--text); font-weight: 700; }
-.ide-code { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; }
-.ide-cur {
-  position: absolute; left: 0; right: 0; display: none;
-  background: var(--ide-curln); pointer-events: none;
-  transition: top .12s cubic-bezier(.22,.61,.36,1), height .12s cubic-bezier(.22,.61,.36,1);
-}
-/* 白色块状光标：跟 nvim 的 mini.animate 一样在两次落点间平移，文字仍由上面的高亮层盖住 */
-.ed-caret {
-  position: absolute; display: none; pointer-events: none;
-  background: #fff; border-radius: 1px; opacity: .92;
-  transition: left .12s cubic-bezier(.22,.61,.36,1), top .12s cubic-bezier(.22,.61,.36,1),
-    width .12s cubic-bezier(.22,.61,.36,1), height .12s cubic-bezier(.22,.61,.36,1);
-}
-.ide-hl, .ide-ta {
-  position: absolute; inset: 0; margin: 0; padding: var(--ide-pad-v) var(--ide-pad-h);
-  font-family: var(--mono); font-size: var(--ide-fs); line-height: var(--ide-lh);
-  white-space: pre; overflow: auto; tab-size: 4; border: 0;
-}
-.ide-hl { pointer-events: none; color: var(--text); }
-/* 空行会产出没有内容的 .hl-row，块级盒没内容就塌成 0 高 —— 高亮层从此与 textarea 错位 */
-.hl-row { min-height: var(--ide-lhpx); white-space: pre; }
-.ide-ta {
-  background: transparent; color: transparent; caret-color: transparent;
-  resize: none; outline: none; -webkit-text-fill-color: transparent;
-}
-.ide-ta::selection { background: var(--ide-sel); -webkit-text-fill-color: transparent; }
+.ed-error { color: var(--ide-red); }
 /* 跳行时的闪一下 */
 @keyframes ide-flash { 0% { background: var(--ide-flash); } 100% { background: transparent; } }
 .flash { animation: ide-flash .9s ease-out; }
@@ -1280,29 +1255,16 @@ body.exam-mode header.nav, body.exam-mode footer { display: none; }
 /* 行尾多敲的空格：给他看见，但不刺眼 */
 .tk-tws { background: var(--ide-tws); border-radius: 2px; }
 
-/* ---- 共用代码编辑器控件（code-editor.js）：IDE 与笔试代码题同一套四层 ----
-   四层（行号 / 当前行 / 着色 / textarea）复用上面 .gt-code / .ide-cur / .ide-hl / .ide-ta，
-   这里只补控件自己的外壳与补全弹框。卡片里那枚要自带边框，IDE 里外层已经框好了。 */
-.ed { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; background: var(--ide-bg); }
-/* 卡片里那枚（.ed-box）由 JS 给死高度，不跟着宿主长 */
-.ed-box { flex: 0 0 auto; }
-.ed-box { border: 1px solid var(--border); border-radius: 9px; }
+/* ---- 卡片里的 Monaco：笔试卷的代码题自己带边框，不跟着宿主长 ---- */
+.ed-box { flex: 0 0 auto; height: 240px; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
 .ed-box:focus-within { border-color: var(--accent); }
-/* 补全弹框贴在光标那一格下面，坐标由 JS 量（字体回落时按格宽乘会偏半个字） */
-.ed-pop {
-  position: absolute; z-index: 6; min-width: 132px; max-width: 320px; padding: 4px;
-  border: 1px solid var(--border-strong); border-radius: 8px; background: var(--panel);
-  box-shadow: var(--shadow-s); font-family: var(--mono); font-size: calc(var(--ide-fs) - 1px);
-}
-.ed-it { padding: 3px 9px; border-radius: 6px; color: var(--text-2); white-space: pre; cursor: pointer; }
-.ed-it b { color: var(--accent); font-weight: 700; }
-.ed-it.on { background: var(--bg-mute); color: var(--text); }
+.ed-box .monaco-editor { border-radius: 8px; }
 
 /* ---- 屏幕正下方的面板：终端 / 判定清单 / 问题（顶上那条缝能拖高） ---- */
 .ide-panel {
   flex: 0 0 232px; display: flex; flex-direction: column; min-height: 0;
   border-top: 1px solid var(--ide-line); background: var(--ide-term-bg);
-  /* 压在编辑区之上：编辑器那四层是绝对定位的，静态的栏会被它盖住（就是那条穿模） */
+  /* 压在编辑区之上：拖面板时那颗分隔条要能盖住编辑器的边界 */
   position: relative; z-index: 3;
 }
 .ide-panel.hidden-panel { flex: 0 0 auto; }
@@ -1362,16 +1324,12 @@ body.exam-mode header.nav, body.exam-mode footer { display: none; }
 }
 .term-tail:hover { color: var(--text); border-color: var(--border-strong); }
 
-/* ---- 考场里的细滚动条：照 VS Code 的窄滑块 ---- */
-.ide-ta::-webkit-scrollbar, .ide-hl::-webkit-scrollbar,
+/* ---- 考场里的细滚动条：编辑器的由 Monaco 画，这里只管终端与面板 ---- */
 .term::-webkit-scrollbar, .pane::-webkit-scrollbar { width: 12px; height: 12px; }
-.ide-ta::-webkit-scrollbar-thumb, .ide-hl::-webkit-scrollbar-thumb-thumb,
 .term::-webkit-scrollbar-thumb, .pane::-webkit-scrollbar-thumb {
   background: var(--ide-pun); border: 4px solid transparent; background-clip: content-box; border-radius: 8px; opacity: .5;
 }
-.ide-ta::-webkit-scrollbar-track, .ide-hl::-webkit-scrollbar-track-track,
 .term::-webkit-scrollbar-track, .pane::-webkit-scrollbar-track { background: transparent; }
-.ide-ta::-webkit-scrollbar-corner, .ide-hl::-webkit-scrollbar-corner { background: transparent; }
 
 /* ---- 判定清单（住在下方面板的「判定清单」页签里） ---- */
 .sd-hint { color: var(--text-2); margin-top: 8px; line-height: 1.7; font-size: .76rem; overflow-wrap: anywhere; }
@@ -1813,25 +1771,34 @@ body.algo-mode footer { display: none; }
 .algo-problem.code-full .algo-desc,
 .algo-problem.code-full .algo-vsplit { display: none; }
 .algo-problem.code-full .algo-workspace { grid-column: 1 / -1; }
-/* 题面「拉起」：整块向左滑出屏幕，右栏跟着补满；不是只把正文高度收掉 */
-.algo-problem { overflow: hidden; transition: grid-template-columns .32s ease; }
-.algo-desc, .algo-vsplit { transition: transform .32s cubic-bezier(.22,.61,.36,1), opacity .25s ease; }
-.algo-problem.desc-off { grid-template-columns: 0 0 minmax(0, 1fr); }
-.algo-problem.desc-off .algo-desc { width: var(--algo-desc-w, 46%); transform: translateX(-100%); opacity: 0; pointer-events: none; }
+/* 题面「拉起」：只让列宽这一件事在动。
+   以前是「列宽收 + 整块位移 + 淡出」三段同时走，中途能看到重影，像卡了一下；
+   现在题面不做位移也不淡出，被右栏盖住/让出来，动效只剩一条列宽曲线。 */
+.algo-problem { overflow: hidden; transition: grid-template-columns .3s cubic-bezier(.4, 0, .2, 1); }
+/* 拖分栏时不能带这条过渡 —— 列宽要跟手，不能慢半拍 */
+body.algo-resizing-x .algo-problem { transition: none; }
+.algo-vsplit { transition: opacity .18s ease; }
+.algo-problem.desc-off { grid-template-columns: 0% 0px minmax(0, 1fr); }
+.algo-problem.desc-off .algo-desc { pointer-events: none; }
 .algo-problem.desc-off .algo-vsplit { opacity: 0; pointer-events: none; }
 .algo-desc {
   min-width: 0; min-height: 0; display: flex; flex-direction: column;
   overflow: hidden; border-right: 0; background: var(--panel);
+  /* 左栏整块（题目描述 / 题解 / 运行记录）统一用编辑器那套字体，跟右边的代码栏一致 */
+  font-family: var(--code-font);
 }
 .algo-desc-tabs {
   flex: 0 0 auto; display: flex; align-items: stretch; height: 44px;
   padding: 0 20px; border-bottom: 0; background: var(--panel);
 }
 .algo-dtab {
-  display: inline-flex; align-items: center; padding: 0 2px; margin-bottom: 0;
-  border-bottom: 0;
-  font-size: .92rem; font-weight: 700; color: var(--text);
+  display: inline-flex; align-items: center; padding: 0; margin: 0 18px 0 0;
+  border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: .92rem; font-weight: 700; color: var(--text-3);
 }
+.algo-dtab:hover { color: var(--text-2); }
+.algo-dtab.on { color: var(--text); }
+.algo-dtab-pane[hidden] { display: none; }
 .algo-desc-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 22px 28px 40px; }
 .algo-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
 .algo-title { font-size: 1.36rem; line-height: 1.35; letter-spacing: .2px; font-weight: 700; }
@@ -1853,9 +1820,97 @@ body.algo-mode footer { display: none; }
   color: var(--text); font-family: var(--mono); font-size: .88em;
   white-space: pre-wrap; word-break: break-word;
 }
+/* 左栏最下面固定一块：挑战 → 时间复杂度（单独一行）→ 编译器说明（一行放下，放不下压小字号） */
+.algo-complexity {
+  flex: 0 0 auto; display: block; margin: 0; padding: 6px 28px 16px;
+  line-height: 1.8;
+}
+.algo-complexity:empty { display: none; }
+/* 「挑战」是题面的一部分，跟在提示下面 */
+.algo-challenge { margin: 16px 0 4px; color: var(--text-2); font-size: .88rem; }
+.algo-cx { display: block; color: var(--text-2); font-weight: 600; font-size: .78rem; }
+.algo-cx-note {
+  display: block; margin-top: 1px; color: var(--text-3);
+  font-size: .68rem; line-height: 1.7;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (max-width: 720px) {
+  .algo-cx-note { white-space: normal; }      /* 窄屏实在放不下才折行 */
+}
 .algo-hint-text { margin: 14px 0; color: var(--text-2); line-height: 1.9; }
 .algo-hint-text p { margin: 8px 0; }
 .algo-hint-text ul { margin: 6px 0 6px 22px; }
+.algo-hint-head { font-weight: 700; color: var(--text); margin: 2px 0 2px; }
+.algo-inline {
+  padding: 1px 6px; border-radius: 5px;
+  background: var(--bg-mute); color: var(--text);
+  border: 1px solid var(--border);
+  font-family: var(--code-font); font-size: .88em;
+}
+.algo-statement strong { color: var(--text); font-weight: 700; }
+
+/* 题解页签：方法名 → 思路及算法 → 代码 → 复杂度分析（不放语言切换） */
+.algo-solution { margin-top: 2px; }
+.algo-solution-method { margin: 4px 0 12px; font-size: 1rem; font-weight: 700; color: var(--text); }
+.algo-solution-h { margin: 16px 0 6px; font-size: .9rem; font-weight: 700; color: var(--text); }
+.algo-solution-p { margin: 8px 0; color: var(--text-2); line-height: 1.9; }
+.algo-solution-cx { margin: 6px 0 6px 22px; color: var(--text-2); line-height: 1.9; }
+.algo-solution-cx li { margin: 4px 0; }
+.algo-solution-code {
+  margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--block); overflow-x: auto;
+  font-family: var(--code-font); font-size: .78rem; line-height: 1.7;
+  font-feature-settings: "calt" 1; font-variant-ligatures: contextual;
+}
+.algo-solution-code code { color: var(--text); white-space: pre; }
+.algo-solution-code .rd-kw { color: var(--rd-kw); }
+.algo-solution-code .rd-str { color: var(--rd-str); }
+.algo-solution-code .rd-com { color: var(--rd-com); font-style: italic; }
+.algo-solution-code .rd-num { color: var(--rd-num); }
+.algo-solution-code .rd-pre { color: var(--rd-pre); }
+.algo-solution-code .rd-fn { color: var(--rd-fn); }
+.algo-solution-code .rd-cls { color: var(--rd-cls); }
+
+/* 运行记录：四列表格（返回状态 / 编程语言 / 运行用时 / 消耗内存）+ 点进去看分布与代码 */
+.algo-submits-empty { margin: 10px 0; color: var(--text-3); font-size: .84rem; line-height: 1.8; }
+.algo-submit-head {
+  display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 8px;
+  padding: 0 12px 6px; color: var(--text-3); font-size: .72rem;
+}
+.algo-submit-list { display: flex; flex-direction: column; gap: 4px; }
+.algo-submit {
+  display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 8px; align-items: start;
+  padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg-soft); color: var(--text); font: inherit; font-size: .8rem;
+  text-align: left; cursor: pointer;
+}
+.algo-submit:hover { border-color: var(--accent); }
+.algo-submit-state { font-weight: 700; }
+.algo-submit-state small { display: block; margin-top: 2px; font-weight: 400; font-size: .68rem; color: var(--text-3); }
+.algo-submit.ok .algo-submit-state { color: var(--ok-ink); }
+.algo-submit.bad .algo-submit-state { color: var(--danger-ink); }
+.algo-submit-lang { color: var(--text-2); }
+.algo-submit-ms, .algo-submit-mem { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.algo-submit-back {
+  margin: 0 0 10px; padding: 2px 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: .78rem; color: var(--text-2);
+}
+.algo-submit-back:hover { color: var(--text); }
+.algo-submit-brief { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; font-size: .8rem; }
+.algo-submit-brief-lang, .algo-submit-brief-at { color: var(--text); }
+.algo-submit-line { margin: 2px 0; font-size: .8rem; color: var(--text); }
+.algo-submit-k { color: var(--text); font-weight: 700; }
+.algo-submit-v { color: var(--text); font-variant-numeric: tabular-nums; }
+.algo-submit-empty { margin: 2px 0; color: var(--text); font-size: .78rem; }
+/* 出错详情：报错原文一块红字（等宽、可换行），跟力扣的报错框一个意思 */
+.algo-submit-err {
+  margin: 0 0 12px; padding: 10px 12px;
+  border: 1px solid var(--danger-line); border-radius: 8px;
+  background: var(--danger-bg); color: var(--danger-ink);
+  font-family: var(--code-font); font-size: .76rem; line-height: 1.7;
+  white-space: pre-wrap; word-break: break-word;
+}
+.algo-chart-title { margin: 12px 0 6px; color: var(--text); font-size: .78rem; font-weight: 700; }
 .algo-cons { margin-top: 22px; }
 .algo-cons ul { margin: 6px 0 0; padding-left: 22px; }
 .algo-cons li { margin: 3px 0; color: var(--text-2); font-size: .84rem; line-height: 1.75; }
@@ -1903,8 +1958,8 @@ body.algo-mode footer { display: none; }
 
 .algo-editor {
   flex: 1 1 auto; min-height: 160px; display: flex; flex-direction: column;
-  /* 和课末考试同一件编辑器：四层排版令牌必须齐，差一点行号就飘 */
-  --ide-fs: 14px; --ide-lh: 1.65; --ide-lhpx: 23.1px; --ide-pad-v: 10px; --ide-pad-h: 12px;
+  /* Monaco 自己排版；--ide-fs 只是宿主上的同一份字号（21px / 行高 1.6 = 本机 VS Code） */
+  --ide-fs: 21px; --ide-lh: 1.6; --ide-lhpx: 33.6px; --ide-pad-v: 10px; --ide-pad-h: 12px;
   background: var(--ide-bg);
 }
 
@@ -1926,7 +1981,7 @@ body.algo-mode footer { display: none; }
 /* 精致风格：进入题目、收起 / 全屏都做动画，不要瞬变 */
 [data-style="mac"] .algo-desc,
 [data-style="mac"] .algo-workspace { animation: algoPanelIn .45s ease; }
-[data-style="mac"] .algo-desc { transition: opacity .25s ease, transform .3s ease; }
+[data-style="mac"] .algo-desc { transition: none; }
 [data-style="mac"] .algo-vsplit { transition: opacity .25s ease, width .3s ease; }
 @keyframes algoPanelIn {
   from { opacity: 0; transform: translateY(8px); }
@@ -2007,10 +2062,16 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
   margin-left: auto; align-self: center; color: var(--text-3); font-size: .72rem;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.algo-console-body { flex: 1 1 auto; min-height: 0; overflow: hidden; }
-.algo-pane { display: none; height: 100%; overflow-y: auto; padding: 14px 16px; }
+/* 面板主体：自己就是滚动容器的那一层必须是 flex item + min-height:0，
+   否则「高度 100%」在 flex 里解析成 auto，全屏时内容一多就顶破面板、只剩一截。 */
+.algo-console-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.algo-pane {
+  display: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px;
+  overscroll-behavior: contain;
+}
 .algo-pane.on { display: block; }
-.algo-result { min-height: 100%; font-size: .83rem; }
+/* 结果区不需要再撑一次 100%：pane 已经是全高，min-height:100% 会把滚动区顶出可视范围 */
+.algo-result { min-height: 0; font-size: .83rem; }
 
 /* 「测试用例」页签：照力扣 —— Case 标签 + 参数输入，不做每例一张卡 */
 .algo-cases { min-height: 100%; }
@@ -2075,6 +2136,17 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
   font-family: var(--mono); font-size: .8rem; line-height: 1.55;
   white-space: pre-wrap; word-break: break-word;
 }
+/* 输入：默认白底，代码高光按原色 */
+.algo-res-val .rd-num { color: var(--rd-num); }
+.algo-res-val .rd-str { color: var(--rd-str); }
+.algo-res-val .rd-kw { color: var(--rd-kw); }
+.algo-res-val .rd-fn { color: var(--rd-fn); }
+.algo-res-val .rd-cls { color: var(--rd-cls); }
+.algo-res-val .rd-com { color: var(--rd-com); font-style: italic; }
+/* 输出 / 预期结果：只给字体上色（逐字对比），盒子本身的边框与底色不动 */
+.algo-diff-same { color: var(--ok-ink); }
+.algo-diff-diff { color: var(--danger-ink); }
+.algo-diff-punct { color: var(--text); }
 .algo-err {
   margin: 4px 0; padding: 8px 10px;
   border: 1px solid var(--danger-line); border-radius: 8px;
@@ -2113,6 +2185,16 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
 .algo-chev { display: inline-block; font-size: .72rem; line-height: 1; transition: transform .25s; }
 .algo-collapse[aria-expanded="false"] .algo-chev { transform: rotate(-90deg); }
 .algo-desc-tabs .algo-collapse { margin-left: auto; align-self: center; }
+/* 题面收起后的展开入口：常驻在代码栏顶栏，题面滑走了它还在。
+   原来那颗在题面右上角，跟着题面一起滑出屏幕，就再也拉不回来了。 */
+.algo-desc-show {
+  width: auto; height: 26px; padding: 0 9px 0 7px; margin-left: -4px;
+  gap: 5px; border-radius: 7px;
+  font-size: .78rem; font-weight: 600; color: var(--text-2);
+}
+.algo-desc-show:hover { color: var(--text); background: var(--bg-soft); }
+.algo-desc-show[hidden] { display: none; }
+.algo-problem.code-full .algo-desc-show { display: none; }
 .algo-desc.collapsed .algo-desc-scroll { display: none; }
 .algo-workspace.code-collapsed .algo-editor { display: none; }
 .algo-console.collapsed { flex: 0 0 auto; }
@@ -2210,23 +2292,6 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
 .code-theme-opt b { font-size: .84rem; }
 .code-theme-dots { display: flex; gap: 4px; }
 .code-theme-dots i { width: 10px; height: 10px; border-radius: 50%; display: block; }
-.algo-cpp-guide { width: min(620px, 94vw); }
-.cpp-os-tabs { display: flex; gap: 4px; margin: 12px 0 14px; }
-.cpp-os-tab {
-  padding: 5px 12px; border: 0; border-radius: 6px; background: transparent;
-  color: var(--text-2); font-size: .8rem; cursor: pointer;
-}
-.cpp-os-tab:hover { color: var(--text); background: var(--bg-soft); }
-.cpp-os-tab.on { color: var(--text); background: var(--bg-mute); font-weight: 600; }
-.cpp-step { margin: 12px 0; }
-.cpp-step b { display: block; margin-bottom: 5px; font-size: .82rem; color: var(--text); }
-.cpp-step pre {
-  margin: 0; padding: 9px 12px; overflow: auto;
-  border: 1px solid var(--border); border-radius: 7px; background: var(--bg-soft);
-  color: var(--text); font-family: var(--mono); font-size: .78rem; line-height: 1.6;
-}
-.cpp-note { margin: 4px 0 6px; color: var(--text-2); font-size: .76rem; line-height: 1.6; }
-.cpp-guide-ops { margin-top: 16px; display: flex; justify-content: flex-end; }
 
 @media (max-width: 1080px) {
   .algo-problem { grid-template-columns: minmax(0, 1fr); height: auto; row-gap: 16px; }
@@ -2252,8 +2317,10 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
 @media (max-width: 820px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
 
-/* ---------- 通用设置 · 外观主题（miao / mac 两种风格共用的控件） ---------- */
-.set-group { margin-bottom: 28px; }
+/* ---------- 通用设置 · 外观主题（miao / mac 两种风格共用的控件） ----------
+   这一栏从 2026-12-12 起是「一列往下排、右边留白」：整行拉满 455px 太长了，
+   语言 / 字体 / 风格 / 字号都收进一条 250px 的窄列里，左对齐。 */
+.set-group { max-width: 250px; margin-bottom: 24px; }
 .set-group:last-child { margin-bottom: 0; }
 .set-label {
   margin-bottom: 10px;
@@ -2262,12 +2329,12 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
   letter-spacing: .05em;
   color: var(--text-2);
 }
-.skin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.skin-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .skin-opt {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px;
+  gap: 10px;
+  padding: 9px 10px;
   text-align: left;
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
@@ -2281,15 +2348,15 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
 .skin-swatch {
   flex: 0 0 auto;
   display: flex;
-  gap: 5px;
-  padding: 10px;
+  gap: 4px;
+  padding: 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
   background: var(--bg-soft);
 }
 .skin-swatch i {
   display: block;
-  width: 18px; height: 18px;
+  width: 11px; height: 11px;
   border: 1px solid var(--border);
   border-radius: 50%;
   background: var(--bg);
@@ -2301,9 +2368,9 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
 .skin-swatch.mac i:nth-child(2) { background: var(--brand-blue); border-color: transparent; }
 .skin-swatch.mac i:nth-child(3) { background: var(--brand-mac-ink); border-color: transparent; }
 .skin-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.skin-copy b { font-size: .98rem; font-weight: 600; color: var(--text); }
-.skin-copy span { font-size: .78rem; line-height: 1.45; color: var(--text-2); }
-.fs-row { display: flex; align-items: center; gap: 14px; max-width: 440px; }
+.skin-copy b { font-size: .9rem; font-weight: 600; color: var(--text); }
+.skin-copy span { font-size: .74rem; line-height: 1.4; color: var(--text-2); }
+.fs-row { display: flex; align-items: center; gap: 8px; max-width: 440px; }
 .fs-range { flex: 1; height: 28px; accent-color: var(--accent); cursor: pointer; }
 .fs-row b {
   flex: 0 0 auto;
@@ -2314,6 +2381,120 @@ body.algo-resizing-y, body.algo-resizing-y * { cursor: row-resize !important; us
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+/* 整站字号：方框里写数字（默认 12），右边一对自绘上下箭头。
+   原生那个小转轮（Chrome 的 spinner / Firefox 的 spinner）颜色跟不住主题 ——
+   深色下是两条黑三角，看不见 —— 所以一律藏掉，换成下面这对 currentColor 的箭头。 */
+.fs-stepper {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--panel);
+  overflow: hidden;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.fs-stepper:hover { border-color: var(--border-strong); }
+.fs-stepper:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.fs-num {
+  width: 44px;
+  height: 30px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: .92rem;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.fs-num:focus { outline: none; }
+.fs-num::-webkit-outer-spin-button, .fs-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.fs-steps { display: flex; flex-direction: column; border-left: 1px solid var(--border); }
+.fs-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 15px;
+  border: 0;
+  background: var(--bg-soft);
+  color: var(--text-2);
+  transition: background .15s ease, color .15s ease;
+}
+.fs-step + .fs-step { border-top: 1px solid var(--border); }
+.fs-step:hover { background: var(--accent-soft); color: var(--accent-ink); }
+.fs-step:active { background: var(--bg-mute); }
+.fs-arrow { display: block; width: 0; height: 0; border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; }
+.fs-arrow.up { border-bottom: 4px solid currentColor; }
+.fs-arrow.down { border-top: 4px solid currentColor; }
+.fs-unit { flex: 0 0 auto; font-size: .78rem; color: var(--text-3); }
+
+/* 语言 / 字体在面板上各占一行：左边名字、右边当前值、末尾一个 ›（点开是独立的一层） */
+.set-rows { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--panel); overflow: hidden; }
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: .92rem;
+  transition: background .15s ease;
+}
+.set-row + .set-row { border-top: 1px solid var(--border); }
+.set-row:hover { background: var(--bg-soft); }
+.set-row-k { flex: 0 0 auto; color: var(--text-2); }
+.set-row-k::after { content: ":"; margin-left: 1px; margin-right: 2px; }
+.set-row-v { flex: 0 0 auto; color: var(--text); font-weight: 600; }
+.set-row-go {
+  flex: 0 0 auto;
+  margin-left: auto;
+  width: 7px; height: 7px;
+  border-top: 1.6px solid var(--text-3);
+  border-right: 1.6px solid var(--text-3);
+  transform: rotate(45deg);
+}
+
+/* ============================================================
+   语言 / 字体：原生下拉列表（2026-12-12 第十轮，取代原来的独立弹层）
+   一行一个 <select>：没有边框（硬准则），底色用 --block，右侧一个自绘小三角。
+   字体那六项仍然各自用那套字体排：选中值显示在控件里，展开的 option 也带 font-family
+   （Chrome / Edge 认这条，Firefox 的 option 渲染交给系统，但控件本身一定是那套字）。
+   ============================================================ */
+.set-select-wrap { position: relative; display: inline-flex; align-items: center; }
+.set-select {
+  -webkit-appearance: none; appearance: none;
+  min-width: 132px; max-width: 220px; height: 30px;
+  padding: 0 28px 0 10px;
+  border: 0; border-radius: var(--radius-s);
+  background: var(--block);
+  color: var(--text);
+  font-family: inherit; font-size: .88rem; font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+.set-select:hover { background: var(--bg-mute); }
+.set-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.set-select-wrap::after {
+  content: ""; position: absolute; right: 11px; top: 50%;
+  width: 6px; height: 6px; margin-top: -4px;
+  border-right: 1.6px solid var(--text-3);
+  border-bottom: 1.6px solid var(--text-3);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+/* 字体：控件自己用当前那一档排版；option 也各自带一份 */
+.set-select[data-font="sans"], option[data-font="sans"] { font-family: "Inter", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei", "Noto Sans KR", "Noto Sans JP", sans-serif; }
+.set-select[data-font="serif"], option[data-font="serif"] { font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "SimSun", "Noto Serif KR", "Noto Serif JP", serif; }
+.set-select[data-font="kai"], option[data-font="kai"] { font-family: "Kaiti SC", "KaiTi", "STKaiti", "楷体", serif; }
+.set-select[data-font="round"], option[data-font="round"] { font-family: "Yuanti SC", "YouYuan", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.set-select[data-font="mono"], option[data-font="mono"] { font-family: var(--mono); }
 @media (max-width: 640px) { .skin-grid { grid-template-columns: 1fr; } }
 
 /* ============================================================
@@ -2711,25 +2892,16 @@ body.route-xfade-on .rv { opacity: 1 !important; transform: none !important; ani
 
 
 /* ---------- 通用设置面板与新的「外观主题」栏 ---------- */
+/* 精致风格只换皮，不换尺：面板宽度、头部与栏目的内边距、正文字号一律与朴素一致，
+   否则同一块设置面板在两套风格下大小差一截（2026-12-12 按这个口径收回来的）。 */
 [data-style="mac"] .set-pop {
-  width: min(860px, 94vw);
   border: 1px solid var(--nav-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-l);
 }
 
-[data-style="mac"] .set-head { padding: 20px 26px; }
-
-[data-style="mac"] .set-head h3 { font-size: 1.15rem; letter-spacing: -.02em; }
-
-[data-style="mac"] .set-wrap { grid-template-columns: 210px minmax(0, 1fr); }
-
-[data-style="mac"] .set-nav { gap: 4px; padding: 14px; background: var(--bg-soft); }
-
 [data-style="mac"] .set-nav-item {
-  padding: 11px 14px;
   border-radius: var(--radius-m);
-  font-weight: 500;
   transition: background .3s cubic-bezier(.25, .1, .25, 1),
               color .3s cubic-bezier(.25, .1, .25, 1);
 }
@@ -2738,9 +2910,7 @@ body.route-xfade-on .rv { opacity: 1 !important; transform: none !important; ani
 
 [data-style="mac"] .set-nav-item.on { color: var(--accent-ink); }
 
-[data-style="mac"] .set-body { padding: 26px 30px 30px; }
-
-[data-style="mac"] .set-p { font-size: .92rem; line-height: 1.72; }
+[data-style="mac"] .set-p { line-height: 1.72; }
 
 /* ---------- 算法做题页 / 弹层：跟新的 64px 导航与毛玻璃对齐 ---------- */
 /* 考试页标题 / 筛选：miao 也走苹果模式，只留文字 */
@@ -2978,3 +3148,482 @@ body.route-xfade-on .rv { opacity: 1 !important; transform: none !important; ani
     scroll-behavior: auto !important;
   }
 }
+
+
+/* ============================================================
+   正文字体（2026-12-12）：通用设置 → 外观主题 → 字体
+   六档，值写在 <html data-font="…"> 上，只覆盖 --font 这一个令牌；
+   代码块用的 --mono 不动 —— 字体设置管的是「读文章」，不是「看代码」。
+   放在文件最末：这里是全局字栈的最后一票，连 mac 风格那条也要让位
+   （html[data-font] 的特异性 ≥ :root[data-style="mac"]，且位置更靠后）。
+   system 不写在这里：它就是当下这套默认字栈（miao 与 mac 各一份）。
+   韩文 / 日文排在中文之后作兜底：界面上 English / 한국어 / 日本語 这三颗
+   在自己的语言下也要有字形，不能掉回方块。
+   ============================================================ */
+html[data-font="sans"] {
+  --font: "Inter", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei",
+    "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic",
+    "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+}
+html[data-font="serif"] {
+  --font: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "SimSun",
+    "Noto Serif KR", "Apple SD Gothic Neo", "Nanum Myeongjo",
+    "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+html[data-font="kai"] {
+  --font: "Kaiti SC", "KaiTi", "STKaiti", "楷体", "Noto Serif SC", serif;
+}
+html[data-font="round"] {
+  --font: "Yuanti SC", "YouYuan", "PingFang SC", "Microsoft YaHei",
+    "Noto Sans KR", "Noto Sans JP", sans-serif;
+}
+html[data-font="mono"] {
+  --font: "JetBrains Mono", "SFMono-Regular", "Cascadia Mono", Consolas,
+    "Noto Sans Mono CJK SC", "Noto Sans Mono KR", "Noto Sans Mono JP", monospace;
+}
+
+
+/* ============================================================
+   无边框准则（2026-12-12，重要准则，已写进任务书 §设计准则）
+   全站不画分割线：所有 1px 的边框、分隔条一律取消，分区只靠「底色差」——
+   层次用 --bg / --bg-soft / --bg-mute / --panel / --accent-soft 这五档颜色说话。
+   为什么要这么做：边框在深色 / 粉色 / 苹果风四套配色里都要单独调色，一改主题就掉队；
+   底色差只跟着令牌走，换主题不出错，也比一屏细线干净。
+
+   手法：把所有「线色」令牌统一置空（下面的 :root 覆盖块），
+   于是 1px solid var(--border) 这类写法自动变成不可见的透明边（仍占位，不动布局），
+   再给原本只靠边框分隔的组件补一层底色。装饰性的三角箭头（.fs-arrow / .set-row-go）
+   用的是 transparent + currentColor，不是令牌，不受影响。
+   可访问性的焦点环走 outline，不在此列，一直保留。
+   ============================================================ */
+:root,
+:root[data-theme="dark"],
+:root[data-theme="pink"],
+:root[data-style="mac"][data-theme="light"],
+:root[data-style="mac"][data-theme="dark"] {
+  --border: transparent;
+  --border-strong: transparent;
+  --nav-border: transparent;
+  --ide-line: transparent;
+  --eye-line: transparent;
+  --tip-line: transparent;
+  --star-line: transparent;
+  --ok-line: transparent;
+  --info-line: transparent;
+  --warn-line: transparent;
+  --neutral-line: transparent;
+  --danger-line: transparent;
+}
+
+/* 原本靠边框才看得出是个「控件」的，改成底色： */
+.icon-btn { background: var(--bg-soft); }
+.icon-btn:hover { background: var(--accent-soft); }
+.btn-ghost { background: var(--bg-soft); }
+.btn-ghost:hover { background: var(--accent-soft); }
+.input, select.input, textarea.input { background: var(--bg-soft); }
+.input:focus, select.input:focus, textarea.input:focus { background: var(--panel); }
+.nav-search input { background: var(--bg-soft); }
+
+/* 卡片：没有描边就靠一层更实的阴影立住（浅色底尤其需要） */
+.card { box-shadow: var(--shadow-s); }
+.t-card:hover { box-shadow: var(--shadow); }
+
+/* 通用设置面板：头部 / 左栏 / 正文三块底色分开，不再用横线竖线切 */
+.set-head { background: var(--bg-soft); }
+.set-nav { background: var(--bg-mute); }
+.set-body { background: var(--panel); }
+
+/* 语言 / 字体两行：行与行之间留 2px 缝，各自一块底色 —— 用缝和底色分区，不画线 */
+.set-rows { gap: 2px; padding: 2px; background: var(--bg-soft); border-radius: var(--radius-m); }
+.set-row { background: var(--panel); border-radius: var(--radius-s); }
+.set-row:hover { background: var(--accent-soft); }
+
+/* 页面风格两张卡：没选中是灰底，选中是强调色底 + 强调字，全靠颜色表态 */
+.skin-opt { background: var(--bg-soft); }
+.skin-opt:hover { background: var(--bg-mute); }
+.skin-opt.on { background: var(--accent-soft); }
+.skin-opt.on .skin-copy b { color: var(--accent-ink); }
+
+/* 字号方块：整体一块浅底，数字格透明，箭头条再浅一档 */
+.fs-stepper { background: var(--bg-soft); }
+.fs-num { background: transparent; }
+.fs-step { background: transparent; }
+.fs-step:hover { background: var(--accent-soft); }
+
+/* 分段开关 / 主题卡 / 代码主题卡：选中态不再靠描边 */
+.seg { background: var(--bg-mute); }
+.code-theme-opt { background: var(--bg-soft); }
+.code-theme-opt:hover { background: var(--bg-mute); }
+.code-theme-opt.on { background: var(--accent-soft); }
+.chap-item { background: transparent; }
+.chap-item:hover { background: var(--bg-soft); }
+.chap-item.done { background: var(--accent-soft); }
+
+/* 列表 / 内容块里的 1px 分隔条（有的写成 height:1px 的背景）一并收掉 */
+.dd-sep { background: transparent; height: 0; margin: 4px 0; }
+
+/* 强调色描边也一并撤掉：hover / 选中只留「底色 + 字色」的变化，不再补线 */
+.icon-btn:hover,
+.btn-ghost:hover,
+.card-eye:hover,
+.en-play:hover,
+.en-palette .pal:hover,
+.en-node:hover,
+.en-opt:hover,
+.crumb-btn.on,
+.ed-box:focus-within,
+.sd-stdin:focus,
+.en-write:focus,
+.en-node.sel { border-color: transparent; }
+/* 选中的风格卡：原来是「描边 + 外圈光环」，现在只靠一块强调色浅底 */
+.skin-opt.on { box-shadow: none; }
+.skin-opt.on .skin-copy span { color: var(--accent-ink); }
+/* 正文小标题原来左侧一条 4px 强调色竖条（也是一条线），改成浅底块 */
+.article h2 {
+  border-left: 0;
+  padding: 3px 10px;
+  border-radius: var(--radius-s);
+  background: var(--accent-soft);
+}
+
+/* ---------- 设置面板的出场 / 退场（照参考设置窗口的手感：淡入 + 轻微上浮与缩放） ----------
+   遮罩只淡，卡片自己再走一段 6px / 0.985 的位移缩放；收起来是同一段的反向短动画。
+   系统开了「减少动态效果」时由文件末尾那条全局规则收掉，不另写。 */
+.mask { animation: maskIn .2s ease both; }
+@keyframes maskIn { from { opacity: 0; } to { opacity: 1; } }
+.set-pop { animation: setPopIn .26s cubic-bezier(.22, .8, .2, 1) both; }
+@keyframes setPopIn {
+  from { opacity: 0; transform: translateY(8px) scale(.982); }
+  to { opacity: 1; transform: none; }
+}
+.set-pop.closing { animation: setPopOut .16s ease both; pointer-events: none; }
+@keyframes setPopOut {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(4px) scale(.99); }
+}
+/* 左栏条目对齐参考窗口：38px 上下、圆角 8、字重 600、选中用浅底 */
+.set-nav { padding: 10px; gap: 2px; }
+.set-nav-item { padding: 9px 12px; border-radius: var(--radius-s); font-size: .9rem; }
+.set-head { padding: 16px 20px; }
+
+/* 选中 / 悬停态一律不描边：颜色表态只用底色与字色（这条补在最后，压过前面所有 border-color: var(--accent)） */
+.skin-opt, .skin-opt:hover, .skin-opt.on,
+.code-theme-opt, .code-theme-opt:hover, .code-theme-opt.on,
+.en-opt, .en-opt:hover, .en-opt:has(input:checked),
+.en-node, .en-node:hover, .en-node.sel,
+.chap-item, .chap-item:hover, .chap-item.on,
+.en-play, .en-play:hover, .en-play.playing,
+.card-eye, .card-eye:hover,
+.crumb-btn, .crumb-btn.on,
+.star-btn, .star-btn.on { border-color: transparent; }
+
+/* ============================================================
+   设置面板：**一种底色 + 深色圆角块分区**（2026-12-12 第三轮口径）
+   之前面板是三层底色（头 --bg-soft / 左栏 --bg-mute / 正文 --panel），他说「背景有三个色，
+   改成只有一个色」，分区改成像工作区 6 的偏好设置那样——一块一块深色圆角块。
+   尺寸与圆角照参考：分区圆角 12、行高 44、左栏 200、面板 16，仍然一根线都不画。
+   ============================================================ */
+.set-pop { background: var(--panel); }
+.set-head { background: transparent; padding: 16px 20px 6px; }
+.set-head h3 { font-size: 1rem; font-weight: 600; }
+.set-wrap { grid-template-columns: 200px minmax(0, 1fr); padding: 0 16px 16px; column-gap: 16px; }
+.set-nav {
+  background: var(--block);
+  border-radius: var(--radius-m);
+  padding: 8px;
+  margin: 0;
+  align-self: stretch;
+}
+.set-nav-item { height: 34px; padding: 0 10px; border-radius: var(--radius-s); font-size: .88rem; font-weight: 600; }
+.set-body { background: transparent; padding: 0; max-height: calc(86vh - 76px); }
+.set-body-block { background: var(--block); border-radius: var(--radius-m); padding: 6px 14px 12px; }
+
+/* 每一组就是一块：深色圆角块，组里不再画线、不再换底色 */
+.set-group {
+  background: var(--block);
+  border-radius: var(--radius-m);
+  padding: 2px 12px 8px;
+  margin-bottom: 12px;
+}
+.set-group:last-child { margin-bottom: 0; }
+.set-label { margin: 10px 0 2px; font-size: .76rem; color: var(--text-3); font-weight: 600; letter-spacing: .04em; }
+.set-rows { background: transparent; padding: 0; gap: 0; border-radius: 0; }
+.set-row { background: transparent; border-radius: var(--radius-s); padding: 10px 8px; font-size: .9rem; }
+.set-row:hover { background: var(--bg-mute); }
+
+/* 块里的控件再深一格（浅底下就是浅底块里的白卡） */
+.skin-opt { background: var(--panel); border-radius: var(--radius-s); padding: 8px 10px; }
+.skin-opt:hover { background: var(--bg-mute); }
+.skin-opt.on { background: var(--accent-soft); }
+.fs-stepper { background: var(--panel); }
+.set-p { font-size: .9rem; }
+/* 正文那一列按内容高度收住：公告只有一行时不该拖出一个大灰块 */
+.set-body { align-self: start; }
+
+/* ============================================================
+   设置面板 · 第四轮口径（2026-12-12，以工作区 6 的「DeepSeek Harness 设置」为准）
+   一句话：**整块只有一种底色，中间是一整块共用区域，左边目录不上色**。
+   尺寸/圆角照参考：面板圆角 12、行高 ~52、左栏 168、控件在右端、段标题小字弱色。
+   前面几轮给分区补的底色与圆角块在这条下面全部收回（不删旧规则，方便回看）。
+   ============================================================ */
+.set-pop { background: var(--panel); border-radius: var(--radius-m); }
+.set-head { background: transparent; padding: 16px 20px 6px; }
+.set-head h3 { font-size: 1rem; font-weight: 600; }
+.set-head .btn { background: transparent; }
+
+.set-wrap { grid-template-columns: 168px minmax(0, 1fr); padding: 2px 20px 18px; column-gap: 20px; }
+.set-nav { background: transparent; padding: 2px 0; border-radius: 0; }
+.set-nav-item {
+  height: 32px; padding: 0 10px; border-radius: 7px;
+  font-size: .88rem; font-weight: 500; color: var(--text-2);
+  display: flex; align-items: center;
+}
+.set-nav-item:hover { background: var(--block); color: var(--text); }
+.set-nav-item.on { background: var(--block); color: var(--text); font-weight: 600; }
+
+/* 中间：一整块共用区域，不再一块块分区 */
+.set-body, .set-body-block { background: transparent; padding: 0; border-radius: 0; }
+.set-group {
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  margin: 0 0 16px;
+}
+
+/* 行：左标题、右控件（参考里就是这样，控件顶到右端） */
+.set-rows { background: transparent; padding: 0; gap: 0; border-radius: 0; }
+.set-row {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 44px; padding: 8px 10px;
+  background: transparent; border-radius: 8px;
+}
+.set-row:hover { background: var(--block); }
+.set-row-k { flex: 1; color: var(--text); font-size: .9rem; }
+.set-row-k::after { content: none; }
+.set-row-v { flex: 0 0 auto; color: var(--text-2); font-weight: 500; font-size: .88rem; }
+.set-row-go { margin-left: 2px; }
+
+/* 段标题：小字弱色，跟参考一样 */
+.set-label { margin: 6px 10px 6px; font-size: .78rem; color: var(--text-3); font-weight: 600; letter-spacing: .02em; }
+
+/* 页面风格：两张并排的小卡（参考的「外观」就是三张并排），没选中是浅底、选中是强调浅底 */
+.skin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 10px 2px; }
+.skin-opt {
+  flex-direction: column; align-items: flex-start; gap: 6px;
+  padding: 10px 12px; border-radius: 8px; background: var(--block);
+}
+.skin-opt:hover { background: var(--bg-mute); }
+.skin-opt.on { background: var(--accent-soft); }
+.skin-swatch { padding: 5px; gap: 3px; border-radius: 6px; }
+.skin-swatch i { width: 9px; height: 9px; }
+.skin-copy b { font-size: .86rem; }
+.skin-copy span { font-size: .72rem; }
+
+/* 字号那行：控件在右端 */
+.set-group .fs-row { justify-content: flex-end; padding: 0 10px; }
+.fs-stepper { background: var(--block); }
+/* 行高按参考抬到 46；左栏不拉满高度，面板按内容收 */
+.set-row { min-height: 46px; }
+.set-nav { align-self: start; }
+.set-wrap { padding-bottom: 14px; }
+/* 参考窗口里控件是顶到内容区右端的，所以这一栏不再限宽（早先「窄列」的口径作废） */
+.set-group { max-width: none; }
+
+/* ============================================================
+   第五轮：字号只填不点、正文标题恢复层级（2026-12-12）
+   参考窗口里的「字号大小」就是一个能填数字的方框，右边一个弱色的 px；
+   没有上下箭头。正文那边：h2 之前被我改成一块浅蓝底，看着像标签不像标题，
+   而且 h3 / h4 在朴素风格下根本没有规则（只有精致才有）—— 这里补齐三级层级。
+   ============================================================ */
+/* 字号：一个 48×30 的方框，数字居中，px 弱色 */
+.fs-num {
+  width: 48px; height: 30px; padding: 0 6px;
+  border: 0; border-radius: var(--radius-s);
+  background: var(--block); color: var(--text);
+  font-size: .95rem; font-weight: 600; text-align: center;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield; appearance: textfield;
+}
+.fs-num:focus { outline: none; box-shadow: 0 0 0 2px var(--accent-soft); background: var(--panel); }
+.fs-num::-webkit-outer-spin-button, .fs-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.fs-unit { color: var(--text-3); font-size: .8rem; }
+/* 旧的箭头容器若还在（.fs-stepper）也不再画任何东西 */
+.fs-stepper { border: 0; background: transparent; }
+.fs-steps, .fs-step, .fs-arrow { display: none; }
+
+/* 正文标题：靠字号与字重分层，不铺底色、不画线 */
+.article h2 {
+  padding: 0; border-radius: 0; background: none;
+  margin: 30px 0 10px; font-size: 1.5rem; line-height: 1.35;
+  font-weight: 700; letter-spacing: 0; color: var(--text);
+}
+.article h3 {
+  margin: 24px 0 8px; font-size: 1.22rem; line-height: 1.4;
+  font-weight: 650; color: var(--text);
+}
+.article h4 {
+  margin: 18px 0 6px; font-size: 1.06rem; line-height: 1.45;
+  font-weight: 600; color: var(--text);
+}
+
+/* ============================================================
+   第七轮：px 字色/穿模、三档消耗（2026-12-12）
+   - px 原来用 --text-3，他说要白的：改 --text（深色下就是近白），
+     并给值那一端留出 6px 间距与 12px 内边距，px 不会顶到面板边上被裁（他说的「穿模」）。
+   - 页面风格从两档变三档：性能（低消耗，占位）/ 朴素（中消耗）/ 精致（高消耗）。
+   ============================================================ */
+.fs-unit { color: var(--text); margin-left: 6px; white-space: nowrap; }
+.set-row { padding-right: 12px; }
+.set-row-v { display: inline-flex; align-items: center; gap: 0; }
+
+.skin-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.skin-opt { padding: 9px 10px; }
+.skin-swatch.perf i:nth-child(1) { background: var(--bg-mute); }
+.skin-swatch.perf i:nth-child(2) { background: var(--text-3); }
+.skin-swatch.perf i:nth-child(3) { background: var(--text-2); }
+/* 占位卡：整块压暗、不能按下去，右下角一句「即将上线」 */
+.skin-opt.soon { opacity: .55; cursor: not-allowed; }
+.skin-opt.soon:hover { background: var(--block); }
+.skin-soon {
+  margin-top: 4px; font-style: normal; font-size: .68rem;
+  color: var(--text-3);
+}
+/* 齿轮菜单底部那句备注：菜单加宽一点，两行读得下；备注自己给行高 */
+.dropdown { min-width: 248px; }
+.dropdown .dd-title.muted { line-height: 1.55; padding-top: 2px; }
+/* 齿轮菜单：字号调到很大时菜单会顶出屏幕，底部那句备注就看不见了 —— 给个高度上限，超出自己滚 */
+.dropdown { max-height: calc(100vh - 96px); overflow-y: auto; }
+.dropdown .dd-title.muted { word-break: break-word; }
+.fs-unit { flex: 0 0 auto; }
+/* 字号调到很大时（他真会拉到 40+）：菜单按内容加宽，字号方框用 em 跟着长，字不会被框裁掉 */
+.dropdown { width: max-content; min-width: 248px; max-width: min(440px, calc(100vw - 32px)); }
+.seg button { white-space: nowrap; }
+.fs-num { width: 4.2em; height: 2.63em; font-size: .95rem; }
+
+/* ============================================================
+   第八轮：文档里的代码演示，与考试编辑器同一套字体（2026-12-12）
+   考试编辑器（code-editor.js 的 FONT_STACK）用的是：
+   JetBrainsMono Nerd Font Mono → JetBrainsMono NFM → JetBrains Mono → Fira Code
+   → Menlo → Consolas → Noto Sans Mono CJK SC，并且在 Monaco 里开了连字（calt）。
+   正文代码块一直走 --mono（另一套栈，首选项是 "JetBrains Mono"，没有 NFM 那一档），
+   于是同一段代码在教程里和在考场里字形不一样。这里单立一个 --code-font，
+   **只给「读代码用的地方」**挂上，--mono 保持原样（它还给音标、词卡、按钮这些 UI 用，
+   那些不是代码，不该跟着换字形）。
+   连字与字距也照编辑器：calt 开着，字距按编辑器 0.3px@21px 的比例折成 .015em。
+   ============================================================ */
+:root {
+  --code-font: "JetBrainsMono Nerd Font Mono", "JetBrainsMono NFM", "JetBrains Mono", "Fira Code",
+    Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;
+}
+.code-block code,
+.code-head .lang,
+.article .md-code,
+.tip-box .md-code,
+.algo-example-text code {
+  font-family: var(--code-font);
+  font-feature-settings: "calt" 1;          /* 连字：!= -> => 这些合成一个字形，跟考场一致 */
+  font-variant-ligatures: contextual;
+  letter-spacing: .015em;                   /* 编辑器 letterSpacing 0.3px / fontSize 21 的比例 */
+}
+/* 代码块里的行内代码别被正文行高带跑偏；行内代码不放大 */
+.article .md-code, .tip-box .md-code { letter-spacing: 0; font-feature-settings: normal; }
+
+/* 编辑器同款字体：考试的「测试用例」输入框、「测试结果」三块，以及题面里的行内代码。
+   以前这几处用的是 --mono（JetBrains Mono），跟编辑器实际渲染的 JetBrainsMono Nerd Font Mono
+   不是同一个家族，放在一起一眼就能看出两块不一样。 */
+.algo-case-tab,
+.algo-case-name,
+.algo-case-input,
+.algo-res-name,
+.algo-res-val,
+.algo-res-box,
+.algo-err,
+.algo-inline {
+  font-family: var(--code-font);
+  font-feature-settings: "calt" 1;
+  font-variant-ligatures: contextual;
+}
+.algo-example-text code { font-family: var(--code-font); }
+
+/* ============================================================
+   第九轮：考试里的代码设置，尺寸对齐通用设置（2026-12-12）
+   他说「考试右上角的设置 UI 太小」「弹出的弹窗穿模」——
+   实测（静态页量出来的）：这张卡只有 550×164，正文 padding 0，
+   三张高光卡的下沿和面板下沿**差 0px**，被 overflow:hidden 的圆角直接切掉，
+   所以看着像卡片从面板底部漏出去。这里按通用设置那把尺重排：
+   宽 680、正文左右 20 下 18、行高 46、卡片用 --block 底 + 圆角 8。
+   ============================================================ */
+/* 两张独立弹窗（代码设置 / C++ 本地运行）宽度直接跟通用设置一样，640/620 → 760 */
+.algo-code-set { width: min(760px, 94vw); }
+.algo-code-set .set-head { padding: 16px 20px 6px; }
+.algo-code-set .set-head h3 { font-size: 1.05rem; }
+
+/* 通用设置是把正文塞在 .set-wrap 里（那边自己有内边距），这两张弹窗的 .set-body 是
+   **直接挂在 .set-pop 下面**的 —— 一直没人给它内边距，于是正文顶着面板左右边，
+   最后一个按钮还会被面板下沿切掉（「下载 main.cpp」就是这么没了一半）。
+   只认「直接子元素」这一层，不会误伤通用设置那套 .set-wrap > .set-body。 */
+.set-pop > .set-body {
+  align-self: stretch;              /* 通用设置那条 `.set-body{align-self:start}` 是给左栏用的，这里得撑满 */
+  padding: 6px 20px 18px;
+  overflow: auto;
+  max-height: calc(86vh - 64px);
+}
+.algo-code-set .set-row { min-height: 46px; padding: 6px 0; }
+.algo-code-set .set-row-k { flex: 1; font-size: .9rem; }
+.algo-code-set .set-row-v { display: inline-flex; align-items: center; gap: 6px; }
+.algo-code-set .set-label { margin: 14px 0 8px; }
+
+/* 三张高光卡：跟通用设置的页面风格卡同一套（--block 底 / 圆角 8 / 选中换强调浅底） */
+.algo-code-set .code-theme-opts { gap: 8px; }
+.algo-code-set .code-theme-opt {
+  min-height: 78px; gap: 10px; padding: 10px 12px;
+  border-radius: 8px; background: var(--block);
+  justify-content: space-between;
+}
+.algo-code-set .code-theme-opt:hover { background: var(--bg-mute); }
+.algo-code-set .code-theme-opt.on { background: var(--accent-soft); }
+.algo-code-set .code-theme-opt b { font-size: .9rem; }
+.algo-code-set .code-theme-dots { gap: 5px; }
+.algo-code-set .code-theme-dots i { width: 12px; height: 12px; }
+
+/* 顶栏那颗齿轮：26 → 30，圆角方块，图标 16 */
+.algo-gear { width: 30px; height: 30px; border-radius: 8px; }
+
+/* 高光那三张卡：内容居中（原来 title 贴左上、三点贴左下，整张卡看着都卡在边上） */
+.algo-code-set .code-theme-opt {
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+  gap: 9px;
+  text-align: center;
+}
+.algo-code-set .code-theme-dots { justify-content: center; }
+
+/* 顶栏那颗齿轮再大两圈（26 → 38，图标 14 → 22）：它是这一块唯一的入口，点起来要顺手 */
+.algo-gear { width: 38px; height: 38px; border-radius: 10px; }
+.algo-gear svg { width: 22px; height: 22px; }
+/* 顶栏跟着抬到 48，38 的按钮上下各留 5px，不贴边 */
+.algo-code-head { min-height: 48px; }
+
+.algo-runner-note { color: var(--text-3); font-size: .71rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* ---------- 大题库（#/bank）：搜索框 / 翻页 / 行内题型 / 返回题库 ----------
+   列表主体复用考试那套 .algo-page / .algo-line / .chip，这里只补三处新东西。 */
+.algo-bank-search { align-items: center; gap: 14px; }
+.algo-search {
+  flex: 1 1 260px; max-width: 420px;
+  padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--panel); color: var(--text); outline: none; font-size: .92rem;
+  transition: border-color .2s, box-shadow .2s;
+}
+.algo-search:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.algo-search::placeholder { color: var(--text-3); }
+.algo-bank-hint { color: var(--text-3); font-size: .84rem; }
+.algo-line-topic { color: var(--text-3); font-size: .78rem; margin-left: 6px; font-weight: 400; }
+.algo-pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin: -24px 0 48px; }
+.algo-page-btn { color: var(--text-2); font-size: .88rem; padding: 4px 10px; border-radius: 8px; }
+.algo-page-btn:hover { color: var(--text); background: var(--bg-mute); }
+.algo-page-info { color: var(--text-3); font-size: .84rem; font-variant-numeric: tabular-nums; }
+.algo-back { display: inline-block; margin: 2px 0 10px; color: var(--text-3); font-size: .84rem; }
+.algo-back:hover { color: var(--accent); }
+.cat-note { color: var(--text-3); font-size: .84rem; }

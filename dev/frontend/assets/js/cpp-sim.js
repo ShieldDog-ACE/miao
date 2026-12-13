@@ -92,10 +92,17 @@
 
   /* 类型名：内置类型 / std::X<...> / 用户写过的名字（宽松认，交给运行期判） */
   var BUILTIN_T = { int: 1, double: 1, float: 1, bool: 1, char: 1, wchar_t: 1, void: 1, auto: 1, long: 1, short: 1, unsigned: 1, signed: 1, size_t: 1, int8_t: 1, int32_t: 1, int64_t: 1, uint64_t: 1 };
+  /* 标准库的容器名不带 std:: 也要认成类型：`using namespace std;` 之后大家写的都是
+     `vector<int> f(...)`、`unordered_map<int,int> seen;` —— 这里不认，整句就会被当表达式读散。 */
+  var STD_T = {
+    vector: 1, map: 1, set: 1, unordered_map: 1, unordered_set: 1, multimap: 1, multiset: 1,
+    stack: 1, queue: 1, priority_queue: 1, deque: 1, list: 1, pair: 1, tuple: 1,
+    array: 1, bitset: 1, string: 1, string_view: 1, optional: 1, greater: 1, less: 1
+  };
   function tokIsType(p) {
     var tk = p.peek();
     if (!isIdTok(tk)) return false;
-    if (BUILTIN_T[tk.t] || MOD_WORDS[tk.t]) return true;
+    if (BUILTIN_T[tk.t] || MOD_WORDS[tk.t] || STD_T[tk.t]) return true;
     if (tk.t === "std") return true;
     if (/^[A-Z]/.test(tk.t)) return true;
     return !!p.typeNames[tk.t];
@@ -130,6 +137,13 @@
     while (p.peek() && p.peek().k === "id" && MOD_WORDS[p.peek().t]) mods.push(p.next().t);
     if (mods.length && !p.peek()) return mods[mods.length - 1];
     var tk = p.peek();
+    /* long long / unsigned long long 这类修饰词自己就是完整类型，后面直接是变量名或函数名。
+       不先认出来的话，readType 会把函数名当成基础类型吞掉（long long 返回类型就整段读错）。 */
+    var modCombo = mods.join(" ");
+    if (mods.length >= 2 && /^(long|short|unsigned|signed)( (long|short|unsigned|signed|int|double))+$/.test(modCombo)
+      && isIdTok(tk) && !BUILTIN_T[tk.t]) {
+      return modCombo;
+    }
     if (isIdTok(tk)) {
       base = tk.t; p.next();
       if (base === "std" && p.at("::")) { p.next(); base = "std::" + (p.peek() && p.peek().t); if (isIdTok(p.peek())) p.next(); }
@@ -192,6 +206,22 @@
   P.unary = function () {
     var head = this.peek();
     if (head && head.t === "static_cast" && this.peek(1) && this.peek(1).t === "<") return this.staticCast();
+    /* C 风格强转：(int)nums.size()、(long long) x。只看「括号里整个就是一个类型名」，
+       (a + b) * c 这种括号里是表达式的一律退回原路，绝不硬猜。 */
+    if (this.at("(")) {
+      var save = this.i, line0 = head.line;
+      this.next();
+      if (tokIsType(this)) {
+        var ty0 = readType(this);
+        if (this.eat(")")) {
+          var nx = this.peek();
+          if (nx && !this.at(")") && !this.at(",") && !this.at(";") && !this.at("}")) {
+            return { k: "cast", to: ty0, e: this.unary(), line: line0 };
+          }
+        }
+      }
+      this.i = save;
+    }
     var op = this.peekOp();
     if (op && ["-", "+", "!", "~", "*", "&"].indexOf(op.t) >= 0) {
       this.next();
@@ -461,6 +491,23 @@
     this.expect("}");
     return { k: "switch", e: e, cases: cases, line: line };
   };
+  /* `vector<int> v(n, 0)` 与 `int f(int x)` 从「名字后面一个括号」上长得一样。
+     只在括号里是「类型 + 名字」或空参数时当函数；否则当构造式声明（v(n, val)）。 */
+  function looksLikeFnParams(p) {
+    if (p.at("(") && p.peek(1) && p.peek(1).t === ")") return true;
+    var save = p.i;
+    p.next();                                               /* 吃掉 ( */
+    try {
+      if (!tokIsType(p)) return false;
+      readType(p);
+      var id = p.peek();
+      return !!(id && id.k === "id" && !CONTROL[id.t]);
+    } catch (e) {
+      return false;
+    } finally {
+      p.i = save;
+    }
+  }
   P.declStmt = function (noSemi) {
     var type = readType(this);
     var names = [];
@@ -469,6 +516,19 @@
       if (!id || !isIdTok(id)) break;
       this.next();
       var item = { name: id.t, init: null, arr: false };
+      if (this.at("(") && !looksLikeFnParams(this)) {       /* 构造式声明：vector<int> v(n, 0)、string s(3, 'a') */
+        this.next();
+        var cargs = [];
+        if (!this.at(")")) {
+          for (; ;) { cargs.push(this.assign()); if (this.eat(",")) continue; break; }
+        }
+        this.expect(")");
+        item.init = { k: "ctor", args: cargs, type: type };
+        names.push(item);
+        if (this.eat(",")) continue;                        /* vector<int> a(n,0), b(n,0); 这种一条声明两个名字 */
+        this.eat(";");
+        return { k: "decl", type: type, names: names };
+      }
       if (this.eat("(")) {                                  /* 函数定义：type name(...) { body } */
         var params = [];
         while (!this.at(")")) {
@@ -544,10 +604,24 @@
     return String(x.v);
   }
 
-  function Interp(opts) { this.out = ""; this.stdin = (opts && opts.stdin || []).slice(); this.steps = 0; this.fns = {}; this.structs = {}; }
+  function Interp(opts) {
+    this.out = ""; this.stdin = (opts && opts.stdin || []).slice(); this.steps = 0; this.fns = {}; this.structs = {};
+    this.maxSteps = (opts && opts.maxSteps) || MAX_STEPS;
+    this.maxOut = (opts && opts.maxOut) || 200000;
+    this.sinkOut = !!(opts && opts.sinkOut);            /* 基准测试用：输出只记长度，不真占内存 */
+    this.outLen = 0;
+  }
   var I = Interp.prototype;
+  /* 所有输出都走这一个口子：cout / println / print 三处同一套上限与计数 */
+  I.emit = function (s) {
+    s = String(s == null ? "" : s);
+    this.outLen += s.length;
+    if (this.sinkOut) return;
+    this.out += s;
+    if (this.out.length > this.maxOut) throw SimError("输出长得被掐断了（大概是循环里一直在打印）");
+  };
   I.tick = function (line) {
-    if (++this.steps > MAX_STEPS) throw SimError("循环转了太多趟（" + MAX_STEPS + " 步）被掐断了 —— 检查条件里那个变量是不是根本没往结束的方向走", line);
+    if (++this.steps > this.maxSteps) throw SimError("循环转了太多趟（" + this.maxSteps + " 步）被掐断了 —— 检查条件里那个变量是不是根本没往结束的方向走", line);
   };
   I.newScope = function (parent) { return { p: parent, d: {}, ty: {} }; };
   I.find = function (sc, name) {
@@ -572,6 +646,7 @@
     if (!type || v === null || v === undefined) return v;
     var t = String(type), bt = baseType(t);
     if (t === "int" || t === "long" || t === "unsigned" || t === "size_t" || t === "short" ||
+      t === "long long" || t === "unsigned long long" || t === "unsigned long" ||
       t === "int8_t" || t === "int32_t" || t === "int64_t" || t === "uint64_t") {
       if (v.kind === "bool") return num(v.v ? 1 : 0, true);
       if (v.kind === "num") return intNum(v.v);
@@ -707,18 +782,45 @@
   I.doDecl = function (st, sc) {
     var self = this;
     (st.names || []).forEach(function (item) {
-      var v = item.init ? self.eval(item.init, sc) : zeroOf(st.type);
+      var v;
+      if (item.init && item.init.k === "ctor") {
+        v = self.ctorValue(item.init.type, item.init.args.map(function (a) { return self.eval(a, sc); }));
+      } else {
+        v = item.init ? self.eval(item.init, sc) : zeroOf(st.type);
+      }
       var bty = baseType(st.type);
-      if (bty === "std::vector" || bty === "vector") { if (!(v && v.kind === "vec")) v = V("vec", []); }
-      if (bty === "std::map" || bty === "std::set" || bty === "map" || bty === "set") {
+      if (bty === "std::vector" || bty === "vector" || bty === "deque" || bty === "list") { if (!(v && v.kind === "vec")) v = V("vec", []); }
+      if (/set$/.test(bty)) {
+        if (v && v.kind === "vec") v = V("set", v.v.slice());
+        else if (!(v && v.kind === "set")) v = V("set", []);
+      } else if (/map$/.test(bty)) {
         if (v && v.kind === "vec") v = V("map", v.v.map(function (x) { return [toDisplay(x), x]; }));
         else if (!(v && v.kind === "map")) v = V("map", []);
       }
+      if (/stack$/.test(bty)) { if (!(v && v.kind === "stack")) v = V("stack", []); }
+      if (/queue$/.test(bty) && !/priority/.test(bty)) { if (!(v && v.kind === "queue")) v = V("queue", []); }
+      if (/priority_queue$/.test(bty)) { if (!(v && v.kind === "pq")) v = V("pq", { a: [], min: /greater/.test(String(st.type)) }); }
+      if (/pair$/.test(bty) && v && v.kind === "vec") v = V("pair", [v.v[0] || zeroOf("int"), v.v[1] || zeroOf("int")]);
       v = coerce(st.type, v);
       sc.d[item.name] = v;
       sc.ty[item.name] = st.type;
     });
     return null;
+  };
+
+  /* 构造式声明：vector(n) / vector(n, val) / string(n, ch)，其余类型退化成零值 */
+  I.ctorValue = function (type, args) {
+    var t = String(type || ""), n = args[0] ? Math.max(0, Math.trunc(numOf(args[0]))) : 0;
+    if (/vector|deque|list/.test(t)) {
+      var fill = args[1] || num(0), arr = [];
+      for (var i = 0; i < n; i++) arr.push(fill);
+      return V("vec", arr);
+    }
+    if (/string/.test(t)) {
+      var ch = args[1] ? toDisplay(args[1]) : "\0";
+      return str(new Array(n + 1).join(ch));
+    }
+    return zeroOf(t);
   };
 
   /* ---------- 表达式 ---------- */
@@ -743,6 +845,8 @@
         }
         if (got) return got;
         if (this.fns[e.name]) return V("fn", this.fns[e.name]);
+        if (e.name === "cout") return V("os", "cout");       /* ostream：<< 往 sim.emit 里写 */
+        if (e.name === "endl") return V("endl", "\n");
         if (STD_GLOBAL[e.name]) return V("ns", e.name);
         throw SimError("名字 " + e.name + " 没见过（这一课教的写法里没有它，或者忘了声明）", e.line || 1);
       }
@@ -774,7 +878,11 @@
         if (e.op === "!") return bool(!truth(u));
         if (e.op === "~") return num(~numOf(u));
         if (e.op === "*") {
-          if (u && u.kind === "iter") return u.v.a[u.v.i] || V("none", null);
+          if (u && u.kind === "iter") {
+            var iv = u.v.a[u.v.i];
+            if (iv === undefined) throw SimError("迭代器已经走到容器尾了，解不出东西", e.line);
+            return u.v.map ? V("pair", iv) : iv;
+          }
           if (!u || u.kind !== "ptr" || !u.v) throw SimError("对空指针解引用（*p）", e.e.line);
           if (u.v.live) {                                    /* &x 记的是「那一个变量」，不是它当时的值 */
             var live = this.find(u.v.live.sc, u.v.live.name);
@@ -807,6 +915,7 @@
       case "cast": {
         var cv = this.eval(e.e, sc);
         if (e.to === "int" || e.to === "long" || e.to === "size_t" || e.to === "unsigned") {
+          if (cv.kind === "chr") return num(cv.v.charCodeAt(0) || 0);
           var n = numOf(cv);
           if (cv.kind === "str") { if (/^[+-]?\d+$/.test(cv.v.trim())) n = Number(cv.v.trim()); else if (/^[+-]?\d*\.\d+/.test(cv.v.trim())) n = Math.floor(parseFloat(cv.v)); else throw SimError("to_string 反过来不行：std::stoi 遇到 \"" + cv.v + "\" 会抛 invalid_argument", e.e.line); return num(Math.trunc(n)); }
           return num(Math.trunc(n));                        /* 砍尾巴，不是四舍五入 —— 第 3 课那条 */
@@ -882,6 +991,18 @@
     t.v.push([key, val]);
   }
   I.binop = function (e, sc) {
+    /* && 与 || 必须短路：右边可能越界（while (i < n && a[i] > 0) 就是这个写法）。
+       原来的实现对两边都先求值，真编译器能过的代码站内会报「下标越界」。 */
+    if (e.op === "&&") {
+      var la = this.eval(e.a, sc);
+      if (!truth(la)) return bool(false);
+      return bool(truth(this.eval(e.b, sc)));
+    }
+    if (e.op === "||") {
+      var ra = this.eval(e.a, sc);
+      if (truth(ra)) return bool(true);
+      return bool(truth(this.eval(e.b, sc)));
+    }
     var a = this.eval(e.a, sc), b = this.eval(e.b, sc);
     /* std::cin >> x ：读一行模拟输入，直接写进右边那个变量 */
     if (e.op === ">>" && a && a.kind === "ns" && String(a.v).indexOf("cin") >= 0) {
@@ -890,8 +1011,6 @@
       return a;                            /* 还回流本身：连着写 cin >> x >> y 才有第二层可读 */
     }
     switch (e.op) {
-      case "&&": return bool(truth(a) && truth(b));
-      case "||": return bool(truth(a) || truth(b));
       case "==": return bool(eqv(a, b));
       case "!=": return bool(!eqv(a, b));
       case "<": return bool(cmp(a, b) < 0);
@@ -899,11 +1018,23 @@
       case "<=": return bool(cmp(a, b) <= 0);
       case ">=": return bool(cmp(a, b) >= 0);
       case "+":
+        if (a.kind === "iter" && isNum(b)) return V("iter", { a: a.v.a, i: a.v.i + numOf(b), map: a.v.map });
+        if (b.kind === "iter" && isNum(a)) return V("iter", { a: b.v.a, i: b.v.i + numOf(a), map: b.v.map });
         if (a.kind === "str" || b.kind === "str") return str(toDisplay(a) + toDisplay(b));
         if (a.kind === "vec" && b.kind === "vec") return V("vec", a.v.concat(b.v));
         return arith("+", a, b, e.line);
-      case "-": case "*": case "/": case "%": return arith(e.op, a, b, e.line);
+      case "-":
+        if (a.kind === "iter" && b.kind === "iter") return num(a.v.i - b.v.i);
+        if (a.kind === "iter" && isNum(b)) return V("iter", { a: a.v.a, i: a.v.i - numOf(b), map: a.v.map });
+        return arith(e.op, a, b, e.line);
+      case "*": case "/": case "%": return arith(e.op, a, b, e.line);
       case "<<":
+        /* cout << x：这是 C++ 里最常见的输出写法，必须真往输出里写，不能只拼个字符串 */
+        if (a && (a.kind === "os" || (a.kind === "ns" && a.v === "cout"))) {
+          if (b && b.kind === "endl") this.emit("\n");
+          else this.emit(toDisplay(b));
+          return a.kind === "os" ? a : V("os", "cout");
+        }
         if (a.kind === "num" && b.kind === "num") return num(a.v << b.v);
         return str(toDisplay(a) + toDisplay(b));
       case ">>":
@@ -942,7 +1073,9 @@
   }
   function eqv(a, b) {
     if (!a || !b) return a === b;
-    if (a.kind === "str" || b.kind === "str") return toDisplay(a) === toDisplay(b);
+    /* 字符与字符/字符串都按内容比：'(' == '(' 不能退化成「两个对象不是同一个」 */
+    if (a.kind === "str" || b.kind === "str" || a.kind === "chr" || b.kind === "chr") return toDisplay(a) === toDisplay(b);
+    if (a.kind === "iter" && b.kind === "iter") return a.v.a === b.v.a && a.v.i === b.v.i;
     if (a.kind === "bool" && b.kind === "bool") return a.v === b.v;
     if (isNum(a) && isNum(b)) return numOf(a) === numOf(b);
     if (a.kind === "vec" && b.kind === "vec") return a.v.length === b.v.length && a.v.every(function (x, i) { return eqv(x, b.v[i]); });
@@ -957,12 +1090,21 @@
     if (v.kind === "vec") return v.v.slice();
     if (v.kind === "str") return v.v.split("").map(function (c) { return V("chr", c); });   /* 范围 for 走的是字符：与 size() 的字节口径不同，这一点正文里也讲过 */
     if (v.kind === "map") return v.v.map(function (kv) { return V("pair", kv); });
-    throw SimError("这东西还不能被 for 挨个走一遍（支持面里只有 vector / string / map）");
+    if (v.kind === "set") return v.v.slice();
+    if (v.kind === "stack" || v.kind === "queue") return v.v.slice();
+    if (v.kind === "pq") return v.v.a.slice();
+    if (v.kind === "iter") return v.v.a.slice(v.v.i);
+    throw SimError("这东西还不能被 for 挨个走一遍（支持面里只有 vector / string / map / set / stack / queue）");
   }
   function zeroOf(type) {
     var t = String(type || "");
-    if (t.indexOf("vector") >= 0) return V("vec", []);
-    if (t.indexOf("map") >= 0 || t.indexOf("set") >= 0) return V("map", []);
+    if (/priority_queue/.test(t)) return V("pq", { a: [], min: /greater/.test(t) });
+    if (/stack$/.test(t)) return V("stack", []);
+    if (/queue$/.test(t)) return V("queue", []);
+    if (t.indexOf("vector") >= 0 || t.indexOf("deque") >= 0 || t.indexOf("list") >= 0) return V("vec", []);
+    if (t.indexOf("pair") >= 0) return V("pair", [num(0), num(0)]);
+    if (/map$/.test(t)) return V("map", []);
+    if (/set$/.test(t)) return V("set", []);
     if (t.indexOf("string") >= 0) return str("");
     if (t === "bool") return bool(false);
     if (t === "char") return V("chr", "\0");
@@ -1023,6 +1165,12 @@
       return ur && ur.__return ? ur.v : (ur || V("none", null));
     }
     if (name && STD[name] && !(this.find(sc, name))) {
+      if (name === "swap" && e.args.length === 2) {
+        var sv1 = this.eval(e.args[0], sc), sv2 = this.eval(e.args[1], sc);
+        this.assignTo(e.args[0], sv2, sc);
+        this.assignTo(e.args[1], sv1, sc);
+        return V("none", null);
+      }
       return STD[name](this, e.args.map(function (a) { return this.eval(a, sc); }, this), sc, e.line);
     }
     var f = this.eval(fn, sc);
@@ -1096,6 +1244,31 @@
     if (o.kind === "map") {
       if (name === "size") return num(o.v.length);
       if (name === "empty") return bool(o.v.length === 0);
+      if (name === "begin") return V("iter", { a: o.v, i: 0, map: true });
+      if (name === "end") return V("iter", { a: o.v, i: o.v.length, map: true });
+    }
+    if (o.kind === "set") {
+      if (name === "size") return num(o.v.length);
+      if (name === "empty") return bool(o.v.length === 0);
+      if (name === "begin") return V("iter", { a: o.v, i: 0 });
+      if (name === "end") return V("iter", { a: o.v, i: o.v.length });
+    }
+    if (o.kind === "stack" || o.kind === "queue" || o.kind === "pq") {
+      var arr0 = o.kind === "pq" ? o.v.a : o.v;
+      if (name === "size") return num(arr0.length);
+      if (name === "empty") return bool(arr0.length === 0);
+      if (name === "top") {
+        if (!arr0.length) throw SimError("top() 问的是空的容器");
+        return o.kind === "stack" ? arr0[arr0.length - 1] : arr0[0];   /* 栈顶是尾部；堆顶是排好的第一个 */
+      }
+      if (o.kind === "queue" && name === "front") { if (!arr0.length) throw SimError("front() 问的是空的队列"); return arr0[0]; }
+      if (o.kind === "queue" && name === "back") { if (!arr0.length) throw SimError("back() 问的是空的队列"); return arr0[arr0.length - 1]; }
+    }
+    if (o.kind === "iter") {
+      var cur = o.v.a[o.v.i];
+      if (cur === undefined) throw SimError("迭代器已经走到容器尾了，解不出东西", line);
+      if (o.v.map) return V("pair", cur);
+      return cur;
     }
     if (o.kind === "pair") { if (name === "first") return o.v[0]; if (name === "second") return o.v[1]; }
     if (o.kind === "ptr" && o.v) {
@@ -1130,6 +1303,10 @@
       if (name === "+") return str(o.v + toDisplay(args[0]));
       if (name === "at") return V("chr", o.v.charAt(numOf(args[0])));
       if (name === "append") { o.v += toDisplay(args[0]); return V("none", null); }
+      if (name === "push_back") { o.v += toDisplay(args[0]); return V("none", null); }
+      if (name === "pop_back") { o.v = o.v.slice(0, -1); return V("none", null); }
+      if (name === "back") { return V("chr", o.v.charAt(o.v.length - 1)); }
+      if (name === "front") { return V("chr", o.v.charAt(0)); }
       if (name === "clear") { o.v = ""; return V("none", null); }
     }
     if (o.kind === "map") {
@@ -1137,6 +1314,56 @@
       if (name === "count") { var k = toDisplay(args[0]); var hit = 0; o.v.forEach(function (kv) { if (kv[0] === k) hit++; }); return num(hit); }
       if (name === "clear") { o.v = []; return V("none", null); }
       if (name === "erase") { var k2 = toDisplay(args[0]); o.v = o.v.filter(function (kv) { return kv[0] !== k2; }); return V("none", null); }
+      if (name === "insert") {
+        if (args[0] && args[0].kind === "pair") putMap(o, toDisplay(args[0].v[0]), args[0].v[1]);
+        else putMap(o, toDisplay(args[0]), V("bool", true));
+        return V("none", null);
+      }
+      if (name === "find") {
+        var kf = toDisplay(args[0]), ix = -1;
+        o.v.forEach(function (kv, i) { if (kv[0] === kf && ix < 0) ix = i; });
+        return V("iter", { a: o.v, i: ix < 0 ? o.v.length : ix, map: true });
+      }
+      if (name === "begin" || name === "end") return memberGet(sim, o, name, line);
+    }
+    if (o.kind === "set") {
+      if (name === "size" || name === "empty" || name === "begin" || name === "end") return memberGet(sim, o, name, line);
+      if (name === "insert") {
+        var k3 = args[0] && args[0].kind === "pair" ? toDisplay(args[0].v[0]) : toDisplay(args[0]);
+        if (!o.v.some(function (x) { return toDisplay(x) === k3; })) {
+          o.v.push(args[0] && args[0].kind === "pair" ? args[0].v[0] : args[0]);
+          o.v.sort(cmp);
+        }
+        return V("none", null);
+      }
+      if (name === "count") { var k4 = toDisplay(args[0]); return num(o.v.some(function (x) { return toDisplay(x) === k4; }) ? 1 : 0); }
+      if (name === "contains") { var k5 = toDisplay(args[0]); return bool(o.v.some(function (x) { return toDisplay(x) === k5; })); }
+      if (name === "erase") { var k6 = toDisplay(args[0]); o.v = o.v.filter(function (x) { return toDisplay(x) !== k6; }); return V("none", null); }
+      if (name === "clear") { o.v = []; return V("none", null); }
+      if (name === "find") {
+        var k7 = toDisplay(args[0]), ix2 = -1;
+        o.v.forEach(function (x, i) { if (toDisplay(x) === k7 && ix2 < 0) ix2 = i; });
+        return V("iter", { a: o.v, i: ix2 < 0 ? o.v.length : ix2 });
+      }
+    }
+    if (o.kind === "stack") {
+      if (name === "push" || name === "emplace") { o.v.push(args[0]); return V("none", null); }
+      if (name === "pop") { o.v.pop(); return V("none", null); }
+      if (name === "size" || name === "empty" || name === "top") return memberGet(sim, o, name, line);
+    }
+    if (o.kind === "queue") {
+      if (name === "push" || name === "emplace") { o.v.push(args[0]); return V("none", null); }
+      if (name === "pop") { o.v.shift(); return V("none", null); }
+      if (name === "size" || name === "empty" || name === "front" || name === "back") return memberGet(sim, o, name, line);
+    }
+    if (o.kind === "pq") {
+      if (name === "push" || name === "emplace") {
+        o.v.a.push(args[0]);
+        o.v.a.sort(function (x, y) { var c = cmp(x, y); return o.v.min ? c : -c; });
+        return V("none", null);
+      }
+      if (name === "pop") { o.v.a.shift(); return V("none", null); }
+      if (name === "size" || name === "empty" || name === "top") return memberGet(sim, o, name, line);
     }
     if (o.kind === "ptr" && o.v && o.v.box) {
       if (name === "get") return o.v.box;
@@ -1239,13 +1466,11 @@
   function repeat(s, n) { return new Array(Math.max(0, n) + 1).join(s || " "); }
   STD.println = function (sim, args) {
     var line = args.length ? toDisplay(STD.format(sim, args)) : "";
-    sim.out += line + "\n";
-    if (sim.out.length > 200000) throw SimError("输出长得被掐断了（大概是循环里一直在打印）");
+    sim.emit(line + "\n");
     return V("none", null);
   };
   STD.print = function (sim, args) {
-    sim.out += args.length ? toDisplay(STD.format(sim, args)) : "";
-    if (sim.out.length > 200000) throw SimError("输出长得被掐断了（大概是循环里一直在打印）");
+    sim.emit(args.length ? toDisplay(STD.format(sim, args)) : "");
     return V("none", null);
   };
   STD.to_string = function (sim, args) { return str(toDisplay(args[0])); };
@@ -1271,8 +1496,26 @@
     return V("iter", { a: host, i: (a && a.kind === "iter" ? a.v.i + bi : bi) });
   }
   function derefIter(v) { return v && v.kind === "iter" ? (v.v.a[v.v.i] || V("none", null)) : v; }
-  STD.min = function (sim, args) { if (args.length === 1 && args[0].kind === "vec") { var best = args[0].v[0]; args[0].v.forEach(function (x) { if (cmp(x, best) < 0) best = x; }); return best; } return bestIter(args[0], args[1], -1); };
-  STD.max = function (sim, args) { if (args.length === 1 && args[0].kind === "vec") { var best = args[0].v[0]; args[0].v.forEach(function (x) { if (cmp(x, best) > 0) best = x; }); return best; } return bestIter(args[0], args[1], 1); };
+  /* min(a, b) / max(a, b) 给两个值时返回的是「值」；只有两个迭代器时才返回迭代器
+     （*min(a.begin(), a.end()) 这种写法）。以前一律当迭代器，int 题全被坑。 */
+  STD.min = function (sim, args) {
+    if (args.length === 1) {
+      if (args[0].kind === "vec" && args[0].v.length) { var best = args[0].v[0]; args[0].v.forEach(function (x) { if (cmp(x, best) < 0) best = x; }); return best; }
+      if (args[0].kind === "set" && args[0].v.length) return args[0].v[0];
+      return args[0];
+    }
+    if (args[0] && args[0].kind === "iter" && args[1] && args[1].kind === "iter") return bestIter(args[0], args[1], -1);
+    return cmp(args[0], args[1]) <= 0 ? args[0] : args[1];
+  };
+  STD.max = function (sim, args) {
+    if (args.length === 1) {
+      if (args[0].kind === "vec" && args[0].v.length) { var best = args[0].v[0]; args[0].v.forEach(function (x) { if (cmp(x, best) > 0) best = x; }); return best; }
+      if (args[0].kind === "set" && args[0].v.length) return args[0].v[args[0].v.length - 1];
+      return args[0];
+    }
+    if (args[0] && args[0].kind === "iter" && args[1] && args[1].kind === "iter") return bestIter(args[0], args[1], 1);
+    return cmp(args[0], args[1]) >= 0 ? args[0] : args[1];
+  };
   STD.swap = function (sim, args) { var t = args[0]; args[0] = args[1]; args[1] = t; return V("none", null); };
   function cmpNum(a, b) { return numOf(a) - numOf(b); }
   function extremeIter(args, want) {
@@ -1336,6 +1579,77 @@
   STD.reverse = function (sim, args) { if (args[0] && args[0].kind === "vec") args[0].v.reverse(); if (args[0] && args[0].kind === "str") args[0].v = args[0].v.split("").reverse().join(""); return V("none", null); };
   STD.begin = function (sim, args) { var v = args[0]; return memberGet(sim, v, "begin"); };
   STD.end = function (sim, args) { var v = args[0]; return memberGet(sim, v, "end"); };
+  STD.make_pair = function (sim, args) { return V("pair", [args[0] || V("none", null), args[1] || V("none", null)]); };
+  function sortedArr(args) {
+    var a = args[0];
+    if (a && a.kind === "vec") return { arr: a.v, host: a.v, from: 0 };
+    if (a && a.kind === "iter") return { arr: a.v.a.slice(a.v.i, args[1] && args[1].kind === "iter" ? args[1].v.i : a.v.a.length), host: a.v.a, from: a.v.i };
+    return { arr: [], host: [], from: 0 };
+  }
+  STD.lower_bound = function (sim, args) {
+    var t = sortedArr(args), what = args[2], lo = 0, hi = t.arr.length;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (cmp(t.arr[mid], what) < 0) lo = mid + 1; else hi = mid; }
+    return V("iter", { a: t.host, i: t.from + lo });
+  };
+  STD.upper_bound = function (sim, args) {
+    var t = sortedArr(args), what = args[2], lo = 0, hi = t.arr.length;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (cmp(t.arr[mid], what) <= 0) lo = mid + 1; else hi = mid; }
+    return V("iter", { a: t.host, i: t.from + lo });
+  };
+  STD.stable_sort = STD.sort;
+  STD.unique = function (sim, args) {
+    var v = args[0];
+    if (v && v.kind === "vec") {
+      var out = v.v.filter(function (x, i) { return i === 0 || !eqv(v.v[i - 1], x); });
+      v.v.length = 0; out.forEach(function (x) { v.v.push(x); });
+    }
+    return V("none", null);
+  };
+  STD.count = function (sim, args) {
+    if (args.length >= 3) {
+      var arr = span(args[0], args[1]), what = args[2], n = 0;
+      arr.forEach(function (x) { if (eqv(x, what)) n++; });
+      return num(n);
+    }
+    if (args[0] && (args[0].kind === "vec" || args[0].kind === "set")) {
+      var h = 0;
+      (args[0].v || []).forEach(function (x) { if (eqv(x, args[1])) h++; });
+      return num(h);
+    }
+    return num(0);
+  };
+  STD.fill = function (sim, args) {
+    var a = args[0];
+    if (a && a.kind === "iter") {
+      var to = args[1] && args[1].kind === "iter" ? args[1].v.i : a.v.a.length;
+      for (var i = a.v.i; i < to && i < a.v.a.length; i++) a.v.a[i] = args[2];
+      return V("none", null);
+    }
+    if (a && a.kind === "vec") { for (var j = 0; j < a.v.length; j++) a.v[j] = args[2]; return V("none", null); }
+    return V("none", null);
+  };
+  STD.gcd = function (sim, args) {
+    var x = Math.abs(Math.trunc(numOf(args[0]))), y = Math.abs(Math.trunc(numOf(args[1])));
+    while (y) { var t = x % y; x = y; y = t; }
+    return num(x);
+  };
+  STD.lcm = function (sim, args) {
+    var x = Math.abs(Math.trunc(numOf(args[0]))), y = Math.abs(Math.trunc(numOf(args[1])));
+    if (!x || !y) return num(0);
+    var a = x, b = y;
+    while (b) { var t = a % b; a = b; b = t; }
+    return num(x / a * y);
+  };
+  STD.clamp = function (sim, args) {
+    var v = args[0], lo = args[1], hi = args[2];
+    if (cmp(v, lo) < 0) return lo;
+    if (cmp(v, hi) > 0) return hi;
+    return v;
+  };
+  STD.iota = function (sim, args) {
+    if (args[0] && args[0].kind === "vec") { var st = numOf(args[1] || num(0)); args[0].v = args[0].v.map(function (_, i) { return num(st + i); }); }
+    return V("none", null);
+  };
   STD.make_unique = function (sim, args) { return V("ptr", { box: args[0] || zeroOf("int") }); };
   STD.make_shared = STD.make_unique;
   STD.move = function (sim, args) { return args[0]; };
@@ -1352,9 +1666,80 @@
     return str(wd ? wd[1] : "");
   }
 
-  /* ---------- 入口 ----------
-   * run(src, {stdin:[...]}) → { out, err, exitCode, error }
-   *   与 Python 沙箱同一种返回形状，exam-ui.js 那套终端与「问题」页签照原样吃得下。 */
+  /* ---------- 动态调用：像 Python 沙箱那样「给一个函数名 + JS 实参」直接跑 ----------
+   * 判分器不再生成判分 main、也不编译：把题目的 JSON 实参转成模拟器的值，直接喊读者写的函数，
+   * 再把返回值转回 JSON 深比较。返回的形状与 Python 沙箱对齐：
+   *   { ok, value, args, ms, steps, error, line }
+   * args 是调用之后实参的值 —— 万一题目要原地改参数（void 题），也读得回来。 */
+  function fromJS(v) {
+    if (v === null || v === undefined) return V("none", null);
+    var t = typeof v;
+    if (t === "boolean") return bool(v);
+    if (t === "number") return num(v, Number.isInteger(v));
+    if (t === "string") return str(v);
+    if (Array.isArray(v)) return V("vec", v.map(fromJS));
+    if (t === "object") return V("map", Object.keys(v).map(function (k) { return [k, fromJS(v[k])]; }));
+    return V("none", null);
+  }
+  function toJS(v) {
+    if (!v) return null;
+    switch (v.kind) {
+      case "num": return v.isInt ? Math.trunc(v.v) : v.v;
+      case "bool": return !!v.v;
+      case "str": case "chr": return v.v;
+      case "vec": return v.v.map(toJS);
+      case "pair": return v.v.map(toJS);
+      case "map": var o = {}; v.v.forEach(function (kv) { o[kv[0]] = toJS(kv[1]); }); return o;
+      case "set": return v.v.map(toJS);
+      case "ptr": return null;
+      case "none": return null;
+      case "stack": case "queue": return v.v.map(toJS);
+      case "pq": return v.v.a.map(toJS);
+      default: return v.v === undefined ? null : v.v;
+    }
+  }
+  function runCall(src, fnName, args, opts) {
+    opts = opts || {};
+    var sim = new Interp(opts);
+    var t0 = Date.now();
+    try {
+      var ast = new Parser(tokenize(src)).tu();
+      var top = sim.newScope(null);
+      sim.declareFns(ast, top);
+      for (var i = 0; i < ast.length; i++) {
+        var st = ast[i];
+        if (st.k === "fndef" || st.k === "fndecl") continue;    /* main 不跑：题面要的是那个函数 */
+        if (st.k === "struct") { sim.structs[st.name] = st; continue; }
+        if (st.k === "ns") { sim.exec(st.body, top); continue; }
+        sim.exec(st, top);
+      }
+      var f = sim.fns[fnName];
+      if (!f) throw SimError("没找到函数 " + fnName + " —— 题面要求实现的是 " + fnName + "(...)");
+      var caller = sim.newScope(top), nodes = [];
+      (args || []).forEach(function (a, i) {
+        var nm = "__miao_arg" + i;
+        caller.d[nm] = fromJS(a);
+        caller.ty[nm] = Array.isArray(a) ? "std::vector<int>" : undefined;
+        nodes.push({ k: "var", name: nm, line: 1 });
+      });
+      var r = sim.callRaw(f, nodes, caller);
+      var val = r && r.__return ? r.v : V("none", null);
+      return {
+        ok: true, value: toJS(val),
+        args: (args || []).map(function (_, i) { return toJS(caller.d["__miao_arg" + i]); }),
+        ms: Date.now() - t0, steps: sim.steps
+      };
+    } catch (e) {
+      var msg = e.simMsg || e.message || String(e);
+      return {
+        ok: false, error: msg, line: e.simLine || null,
+        msg: (e.simLine ? "第 " + e.simLine + " 行：" : "") + msg,
+        ms: Date.now() - t0, steps: sim.steps
+      };
+    }
+  }
+
+  /* ---------- 入口 ---------- */
   function run(src, opts) {
     opts = opts || {};
     var sim = new Interp(opts);
@@ -1375,6 +1760,6 @@
     }
   }
 
-  root.MIAO_CPP_SIM = { run: run, tokenize: tokenize, Parser: Parser, toDisplay: toDisplay, truth: truth, eqv: eqv };
+  root.MIAO_CPP_SIM = { run: run, runCall: runCall, tokenize: tokenize, Parser: Parser, toDisplay: toDisplay, truth: truth, eqv: eqv };
   if (typeof module === "object" && module.exports) module.exports = root.MIAO_CPP_SIM;
 })(typeof window !== "undefined" ? window : globalThis);

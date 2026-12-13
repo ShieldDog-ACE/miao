@@ -57,7 +57,7 @@ function scan(dir, out) {
 const BASE = {
   "tb-file": "标题栏文件名，目前靠 .ide-titlebar 继承字色，读得出但没有 VS Code 那种强调",
   "tb-sep": "标题栏分隔符，同上，继承父级样式",
-  "en-match": "英语勾线题容器，exam-en.js 正在被另一路改动重写",
+  "en-match": "老英语卷勾线题容器，界面已删，CSS 规则先留着",
   "en-tx": "同上：勾线题里左右两列的文字节点",
   "en-card-ph": "同上：英语卡片的占位类"
 };

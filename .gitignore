@@ -25,3 +25,8 @@ Thumbs.db
 
 # ── 日更 · 本地模型草稿（模型原始输出，不入库）──
 dev/tools/daily/out/
+
+# ── 题库生产线的中间产物（spec 源稿要进库，编译临时目录 / 待修稿 / 构建报告不进）──
+dev/tools/bank/.tmp/
+dev/tools/bank/_quarantine/
+dev/tools/bank/report.json

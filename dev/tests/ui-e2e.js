@@ -33,6 +33,10 @@ const $ = (a, b) => winOf(a, b).document.querySelector(selOf(a, b));
 const $$ = (a, b) => Array.from(winOf(a, b).document.querySelectorAll(selOf(a, b)));
 const click = (el, w) => { if (!el) return; const t = w || W; el.dispatchEvent(new t.MouseEvent("click", { bubbles: true })); };
 const type = (el, v, w) => { const t = (w) || W; if (!el) return; el.value = v; el.dispatchEvent(new t.Event("input", { bubbles: true })); };
+/* 编辑器换成 Monaco 了：测试通过适配层读写缓冲区，不再捏一个 textarea 往里塞字 */
+const edOf = (w) => { const t = w || W; const a = t.MIAO_EDITOR && t.MIAO_EDITOR.instances; return a && a.length ? a[a.length - 1] : null; };
+const edValue = (w) => { const e = edOf(w); return e ? String(e.getValue()) : ""; };
+const setEd = (v, w) => { const e = edOf(w); if (e) e.setValue(v); };
 
 let server = null;
 
@@ -52,6 +56,8 @@ const reqLog = [];
     resources: "usable",
     pretendToBeVisual: true,
     beforeParse(window) {
+      /* jsdom 跑不了 3.8 MB 的 Monaco；编辑器脚本改走同形替身，验的是适配层与页面接线 */
+      window.__MIAO_TEST__ = true;
       const real = window.fetch ? window.fetch.bind(window) : null;
       window.fetch = function (input, init) {
         const u = typeof input === "string" ? input : ((input && input.url) || "");
@@ -69,6 +75,13 @@ const reqLog = [];
   /* ---------- 1. 首页与数据源 ---------- */
   ok("页面加载：本地数据层就绪", W.MIAO_BE && W.MIAO_BE.ready === true && !W.MIAO_BE.error,
     W.MIAO_BE && W.MIAO_BE.error && W.MIAO_BE.error.message);
+  /* 第一次进来（本机没存过 miao_catOpen）：分类默认不展开 */
+  ok("左上角招牌是 MiaoStation",
+    txt(".logo") === "MiaoStation", txt(".logo"));
+  ok("第一次进入首页：分类默认收起（按钮写「展开分类」，分类行隐藏）",
+    !!$("#catBody") && $("#catBody").classList.contains("hidden") &&
+    txt("#catToggle") === "展开分类" && !W.localStorage.getItem("miao_catOpen"),
+    txt("#catToggle"));
   ok("教程卡片来自静态数据文件", $$(".t-card").length >= 2, "卡片 " + $$(".t-card").length);
   ok("卡片不再摆编造的「人在学」", !/人在学/.test(txt("#app")), txt(".t-meta"));
   /* 元信息行：他实测到这一行要塞 261~350px 而格子只有 221px，被压成上下堆叠。
@@ -156,11 +169,11 @@ const reqLog = [];
         /100%\s*\{[^}]*opacity:\s*1/.test(pageCss) && !/30%/.test(pageCss),
         "page 关键帧");
     }
-    ok("精致风格：进入题目、收起 / 全屏都有过渡动画，不是瞬变",
+    ok("题面收起 / 展开只让列宽这一件事在动（以前位移 + 淡出叠三段，中途有重影）",
       /@keyframes algoPanelIn/.test(CSS_TEXT) &&
-      /\[data-style="mac"\] \.algo-problem\s*\{[^}]*transition:\s*grid-template-columns/.test(CSS_TEXT) &&
-      /\.algo-problem\.desc-off[^{]*\{[^}]*grid-template-columns/.test(CSS_TEXT) &&
-      /\.algo-problem\.desc-off \.algo-desc[^{]*\{[^}]*translateX\(-100%\)/.test(CSS_TEXT) &&
+      /\.algo-problem\s*\{[^}]*transition:\s*grid-template-columns/.test(CSS_TEXT) &&
+      /\.algo-problem\.desc-off[^{]*\{[^}]*grid-template-columns:\s*0%/.test(CSS_TEXT) &&
+      !/\.algo-problem\.desc-off \.algo-desc[^{]*\{[^}]*translateX/.test(CSS_TEXT) &&
       /\[data-style="mac"\] \.algo-workspace\.code-collapsed \.algo-editor/.test(CSS_TEXT) &&
       /\[data-style="mac"\] \.algo-console\.collapsed \.algo-console-body/.test(CSS_TEXT),
       "见 CSS");
@@ -179,6 +192,10 @@ const reqLog = [];
       /class="em"/.test(ih) && /class="art-link"/.test(ih) && /class="md-code"/.test(ih), ih);
     const withMd = W.MIAO_MD.chapter({ md: "## 新标题\n\n新正文", blocks: [{ t: "p", text: "旧正文" }] });
     const noMd = W.MIAO_MD.chapter({ blocks: [{ t: "p", text: "旧正文" }] });
+    ok("标题按 # 分级：# / ## → h2，### → h3，#### → h4（原先一律压成 h2，几级标题长得一模一样）",
+      W.MIAO_MD.blocks("## 二级\n### 三级\n#### 四级").map((b) => b.t).join("|") === "h2|h3|h4" &&
+      W.MIAO_MD.blocks("# 一级\n###### 六级").map((b) => b.t).join("|") === "h2|h6",
+      W.MIAO_MD.blocks("## 二级\n### 三级\n#### 四级").map((b) => b.t).join("|"));
     ok("章节有 md 时优先用 Markdown，没有 md 时继续用旧 .js blocks",
       withMd[0].t === "h2" && /新正文/.test(withMd[1].text) && !/旧正文/.test(JSON.stringify(withMd)) &&
       noMd[0].text === "旧正文", withMd.map((b) => b.t).join("|"));
@@ -275,204 +292,22 @@ const reqLog = [];
       W.location.hash);
   }
 
-  /* ---------- 4. Python 考试：IDE / 跑 / 判分 / 完成标记 ---------- */
+  /* ---------- 4. 课末考场已下线：入口、界面、编辑器接线全删 ---------- */
   W.location.hash = "#/read/python/l01";
   await sleep(1200);
-  /* 文档入口已摘掉；考试路由仍保留，直接进考场做回归 */
+  ok("排过考的课也只剩「完成！」，不再挂进入考试", !!$("#doneBtn") && !$(".exam-entry"), txt(".art-ops").slice(0, 40));
   W.location.hash = "#/exam/python/l01";
-  await sleep(1700);
-  ok("考试页是整屏 IDE：标题栏 / 编辑区 / 底部面板 / 终端 / 状态栏都在",
-    !!$(".ide-titlebar") && !!$("#ideEditor") && !!$("#idePanel") && !!$("#term") && !!$(".ide-status"));
-  ok("左上角有「退出考试」", !!$("#ideExit") && /退出/.test(txt("#ideExit")), txt("#ideExit"));
-  ok("考场只剩编辑区：活动栏、考试目录、右侧任务卡、假菜单全没了",
-    [".ide-activity", ".ide-explorer", ".ide-side", ".ide-tb-menu", ".tab-add"].filter((s) => !!$(s)).length === 0,
-    "还在的：" + [".ide-activity", ".ide-explorer", ".ide-side", ".ide-tb-menu", ".tab-add"].filter((s) => !!$(s)).join(","));
-  ok("运行 / 重置 / 交卷 都在标题栏里（不再被 sticky 导航条盖住）",
-    !!$(".ide-titlebar #ideRun") && !!$(".ide-titlebar #ideReset") && !!$(".ide-titlebar #ideSubmit"), txt(".ide-tb-right"));
-  ok("考试路由给 body 挂上 exam-mode，导航条与页脚让位", W.document.body.classList.contains("exam-mode"),
-    W.document.body.className || "(无类名)");
-  {
-    const lines = String($("#ideTa").value).split("\n");
-    const cut = lines.indexOf("#") + 1;
-    const taskTxt = lines.slice(0, cut).join("\n");
-    const conds = (taskTxt.match(/# 条件\d+：/g) || []).length;
-    ok("题面就写在编辑器里：textarea 以 # 注释开头（任务题目 + 逐条条件），独行 # 收尾",
-      /^# /.test(lines[0]) && /# 任务题目：/.test(taskTxt) && conds >= 3 && lines[cut - 1] === "#", conds + " 条条件");
-    ok("题面里的条件与判定清单一一对应，不会两处说两套话",
-      conds > 0 && conds === $$("#jdList li").length, "题面 " + conds + " 条 / 清单 " + $$("#jdList li").length + " 条");
-    ok("判定清单住在下方面板的页签里，不在右边", !!$(".panel-tabs .pt[data-pt=\"judge\"]") && !!$("#jdList"),
-      $$("#jdList li").length + " 项");
-  }
-  {
-    const gtRule = /\.gt-code \.ln\s*\{[^}]*\}/.exec(CSS_TEXT);
-    ok("行号列一段一个号：行号行写了 white-space: pre（少了它一列里会折出三个数字）",
-      !!gtRule && /white-space:\s*pre/.test(gtRule[0]), gtRule ? gtRule[0].replace(/\s+/g, " ").slice(0, 56) : "找不到 .gt-code .ln 规则");
-    const hlRow = /\.hl-row\s*\{[^}]*\}/.exec(CSS_TEXT);
-    ok("高亮层的空行不许塌：.hl-row 写了 min-height（空行 0 高 = 高亮与输入错位）",
-      !!hlRow && /min-height/.test(hlRow[0]), hlRow ? hlRow[0].replace(/\s+/g, " ").slice(0, 56) : "找不到 .hl-row 规则");
-    ok("语法色系全齐：注释/调用/常量/self/f-string 表达式都有色（第七轮一度只剩 5 个色）",
-      [".tk-com", ".tk-call", ".tk-const", ".tk-self", ".tk-fex", ".tk-var", ".tk-pun", ".tk-def", ".tk-cls"].every((s) => CSS_TEXT.indexOf(s) >= 0),
-      [".tk-com", ".tk-call", ".tk-const", ".tk-self", ".tk-fex", ".tk-var", ".tk-pun", ".tk-def", ".tk-cls"].filter((s) => CSS_TEXT.indexOf(s) < 0).join(",") || "9 类全在");
-    ok("「未交卷」徽标已从面板页签删掉（他点名的）", !$("#ptJudge"), $("#ptJudge") ? "还在" : "已删");
-    ok("题面面板与两个开关都没了：收起题面 / 自动换行不再存在（他点名的）",
-      !$(".ide-task") && !$("#gtTask") && !$("#taskToggle") && !$("#wrapToggle") && !/\.ide-editor\.wrap/.test(CSS_TEXT),
-      ["ide-task", "gtTask", "taskToggle", "wrapToggle"].filter((s) => $("#" + s) || $("." + s)).join(",") || "全删");
-    const val = String($("#ideTa").value);
-    const nums = $$("#gtCode .ln");
-    ok("行号一列编到底：从 1 起、条数等于文件行数（题面 + 代码）",
-      nums.length > 1 && nums[0].textContent === "1" && Number(nums[nums.length - 1].textContent) === val.split("\n").length,
-      "行号 " + nums.length + " 行 / 文件 " + val.split("\n").length + " 行");
-    ok("textarea 固定不折行（wrap=off，自动换行开关删了）", $("#ideTa").getAttribute("wrap") === "off");
-    /* 题面不再锁（2026-10-13 他点名「允许整块删掉」）：整份重打就是整份重打，
-       # 注释不许自己长回来；判分口径改成「独行 # 之后算代码」，删了题面就整份算代码。 */
-    type($("#ideTa"), "print('replaced')");
-    ok("题面删得掉：整份重打之后缓冲区就是这一段，注释不复活",
-      String($("#ideTa").value) === "print('replaced')",
-      JSON.stringify(String($("#ideTa").value).slice(0, 34)));
-    $("#ideReset").click();
-    const back = String($("#ideTa").value);
-    ok("重置把题面与初始代码一起放回来",
-      /^# /.test(back) && /# 任务题目：/.test(back) && /# 条件1：/.test(back),
-      back.split("\n").slice(0, 2).join(" ⏎ "));
-    /* 判分只取那条独行 "#" 之后：把代码全擦掉、只留题面，交卷必须被拦 ——
-       题面里写着「是用 print 打出来的」这类条件，能凑分的话锁区一删就全是满分了 */
-    const cut = back.split("\n").indexOf("#");
-    const taskOnly = back.split("\n").slice(0, cut + 1).join("\n") + "\n";
-    type($("#ideTa"), taskOnly);
-    click($("#ideSubmit"));
-    await sleep(300);
-    const tItem = W.document.querySelector("#toast .toast-item");
-    ok("只留题面、一个字代码没写就交卷 → 拦住（题面那几行注释不算代码）",
-      !!tItem && /先写点代码再交卷/.test(tItem.textContent), tItem ? tItem.textContent : "没有 toast");
-  }
-  {
-    const root = $("#ideRoot");
-    const before = root.style.getPropertyValue("--ide-fs");
-    $("#ideEditor").dispatchEvent(new W.MouseEvent("wheel", { ctrlKey: true, bubbles: true, cancelable: true }));
-    const after = root.style.getPropertyValue("--ide-fs");
-    ok("Ctrl+滚轮 调编辑器字号，并存在本机（Ctrl+0 回 14）",
-      before !== after && /^\d+px$/.test(after) && W.localStorage.getItem("miao_ide_fs") === parseInt(after, 10) + "",
-      before + " → " + after);
-  }
-  type($("#ideTa"), "print(  'hello     world'  )");
-  click($("#ideRun"));
-  await sleep(800);
-  ok("内置沙箱真跑起来了：终端里看到输出与退出码",
-    /hello\s+world/.test(txt("#term")) && /退出码 0/.test(txt("#term")), txt("#term").slice(-46));
-  type($("#ideTa"), "print('喵要考试')");
-  click($("#ideSubmit"));
-  await sleep(1000);
-  ok("错解交卷判不过，也不给完成标记",
-    /未通过/.test(txt("#ideResult")) &&
-    (JSON.parse(W.localStorage.getItem("miao_exam_results") || "{}").python || {}).l01 === undefined,
-    txt("#stScore"));
-  type($("#ideTa"), "print( 'hello world' )");
-  click($("#ideSubmit"));
-  await sleep(1000);
-  ok("多打空格仍判 100 通过（需求：不能因为一个空格判错）", /100\/100 · 通过/.test(txt("#ideResult")), txt("#ideResult").slice(0, 22));
-  ok("交卷后自动翻到「判定清单」页签，状态栏写出成绩",
-    !!$(".panel-tabs .pt[data-pt=\"judge\"].on") && /得分 100/.test(txt("#stScore")), txt("#stScore"));
-  ok("逐项检测每条都写了「检测到了什么」",
-    $$("#ideResult .ck-saw").length >= 3 && $$("#ideResult .ck-saw").every((e) => e.textContent.trim().length > 6),
-    $$("#ideResult .ck-saw").length + " 条");
-  ok("成绩与完成标记都落到本机",
-    (JSON.parse(W.localStorage.getItem("miao_progress") || "{}").python || []).indexOf("l01") >= 0 &&
-    !!((JSON.parse(W.localStorage.getItem("miao_exam_results") || "{}").python || {}).l01 || {}).passed,
-    W.localStorage.getItem("miao_exam_results"));
-  click($("#ideExit"));
-  await sleep(1100);
-  ok("回课文看到「已完成」，仍然没有考试入口",
-    /已完成/.test(txt("#doneBtn")) && !$(".exam-entry"), txt(".art-ops").slice(0, 40));
-  ok("退出考场后 body 的 exam-mode 摘掉，导航条与页脚回来", !W.document.body.classList.contains("exam-mode"),
-    W.document.body.className || "(无类名)");
-  W.location.hash = "#/exam/python/l01";
-  await sleep(1500);
-  ok("草稿留在本机：退出再进来自己写的代码还在", String($("#ideTa").value || "").indexOf("hello world") >= 0,
-    JSON.stringify(String($("#ideTa").value).slice(0, 26)));
+  await sleep(900);
+  ok("课末考试路由已经下线：不再渲染整屏 IDE，也不再挂 exam-mode",
+    !$("#ideRoot") && !W.document.body.classList.contains("exam-mode"), txt("#app").slice(0, 40));
 
-  /* 预置文件：原来靠「考试目录」那块列出来，面板删掉之后必须留在题面（编辑器顶上的注释）里 */
-  W.location.hash = "#/exam/python/l41";
-  await sleep(1600);
-  ok("带预置文件的课题，题面里点名给出文件名与读法",
-    /# 预置文件：台账\.txt/.test(String($("#ideTa").value)) && /open\("台账\.txt"\)/.test(String($("#ideTa").value)),
-    String($("#ideTa").value).split("\n").filter((l) => /预置文件/.test(l))[0] || "题面里没有预置文件那行");
-  ok("换一场考试，exam-mode 仍然挂着（不是只在第一次进时生效）",
-    W.document.body.classList.contains("exam-mode"), W.document.body.className || "(无类名)");
-
-  /* ---------- 5. 英语卷 ---------- */
+  /* ---------- 5. 英语卷考场已下线：章节页仍只留「完成！」 ---------- */
   W.location.hash = "#/read/english/en-c01";
-  await sleep(1200);
-  ok("英语章也走文档「完成！」按钮，不再挂考试入口", !!$("#doneBtn") && !$(".exam-entry"), txt(".art-ops").slice(0, 46));
+  await sleep(1000);
+  ok("英语章同样只有「完成！」，没有考试入口", !!$("#doneBtn") && !$(".exam-entry"), txt(".art-ops").slice(0, 46));
   W.location.hash = "#/exam/english/en-c01";
-  await sleep(1800);
-  ok("英语卷：一场 25 题", $$(".en-card-q").length === 25, $$(".en-card-q").length + " 题");
-  ok("英语卷：听力题都带「听」按钮", $$(".eq-play").length >= 10, $$(".eq-play").length + " 个播放键");
-  /* 勾线题：点左再点右要真画出一条线，× 要能撤销 —— 从前参照系算错，线画到 SVG 外面，看着就是「连不上」 */
-  {
-    const mc = $$(".en-match")[0];
-    if (!mc) ok("卷子里有勾线题", false, "没找到 .en-match");
-    else {
-      const L = $$('.en-node[data-side="l"]', mc), R = $$('.en-node[data-side="r"]', mc);
-      const paths = () => $$("svg.en-lines path", mc).length;
-      click(L[0]); await sleep(120);
-      ok("勾线题：左边选中会有高亮态", !!$(".en-node.sel", mc) || L[0].classList.contains("sel"), "");
-      click(R[0]); await sleep(200);
-      ok("勾线题：点左边再点右边，中间真画出一条线", paths() === 1, paths() + " 条线");
-      ok("连上的两端都标成已连线", $$(".en-node.linked", mc).length === 2, $$(".en-node.linked", mc).length + " 个");
-      click(L[0]); await sleep(120); click(R[1]); await sleep(200);
-      ok("同一个左项改连别的右项，不会留下两条线", paths() === 1, paths() + " 条线");
-      const un = $("[data-un]", mc);
-      click(un); await sleep(200);
-      ok("配对项上的 × 能撤销这条线", paths() === 0, paths() + " 条线");
-    }
-  }
-  {
-    /* 单选：原生 radio 点已选中的不会自己取消，考生改不了主意 */
-    const card = $$(".en-card-q")[0], opt = $$('input[type=radio]', card)[0];
-    const prog0 = txt("#enProg");
-    opt.checked = true; opt.dispatchEvent(new W.Event("change", { bubbles: true }));
-    await sleep(120);
-    const prog1 = txt("#enProg");
-    click(opt); await sleep(160);
-    ok("单选：再点一次已选中的那一项 = 取消选择",
-      opt.checked === false && prog1 !== prog0 && txt("#enProg") === prog0, prog0 + " ｜ " + prog1 + " ｜ " + txt("#enProg"));
-  }
-  ok("长文字不再撑破卡片：选项栏与两栏都按 minmax(0,1fr) 收缩，节点文字可断行",
-    /\.en-opts\s*\{[^}]*minmax\(0,\s*1fr\)/.test(CSS_TEXT) &&
-    /\.en-cols\s*\{[^}]*minmax\(0,\s*1fr\)/.test(CSS_TEXT) &&
-    /\.en-node span\s*\{[^}]*overflow-wrap:\s*anywhere/.test(CSS_TEXT) &&
-    /\.en-qprompt\s*\{[^}]*min-width:\s*0/.test(CSS_TEXT), "");
-  ok("勾线中间留出了画线的通道（不会被两栏挤成 0）",
-    /\.en-cols\s*\{[^}]*minmax\(76px,\s*128px\)/.test(CSS_TEXT) &&
-    /\.en-col\.right\s*\{\s*grid-column:\s*3/.test(CSS_TEXT),
-    "绝对定位的 SVG 不占网格轨道，两栏必须点名站第 1 / 第 3 轨");
-  {
-    const urls = Array.from(new Set($$(".eq-play").map((b) => b.getAttribute("data-audio"))));
-    const bad = [];
-    for (const u of urls) {
-      try {
-        const h = await fetch(BASE + String(u).replace(/^\//, ""), { method: "HEAD" });
-        if (!h.ok) bad.push(u + "→" + h.status);
-      } catch (e) { bad.push(u + "→" + e.message); }
-    }
-    ok("音频随站点一起发布，静态目录里都取得到", urls.length > 0 && bad.length === 0, urls.length + " 个地址 ｜ " + bad.slice(0, 2).join("，"));
-    ok("音频走 /assets/audio/（不再是后端的 /audio/）", urls.every((u) => u.indexOf("/assets/audio/") === 0), urls[0]);
-  }
-  {
-    const asked = [];
-    W.confirm = function (msg) { asked.push(String(msg)); return false; };
-    click($("#enSubmit"));
-    await sleep(700);
-    ok("空题交卷前先拦一道：告诉你还剩几题没做", asked.length === 1 && /没做完/.test(asked[0]), asked[0] || "没弹确认");
-    ok("点了取消就不交卷", !$("#enResult") || txt("#enResult") === "");
-    W.confirm = function () { return true; };
-    click($("#enSubmit"));
-    await sleep(1100);
-    ok("空卷交卷判 0 分不过，逐题回「你答了什么、正确的是什么」",
-      /0\/100/.test(txt("#enResult")) && $$(".en-review .ck-saw").length >= 20,
-      txt("#enResult").slice(0, 26) + " ｜ 复盘 " + $$(".en-review .ck-saw").length + " 条");
-    W.confirm = undefined;
-  }
+  await sleep(800);
+  ok("英语课末考场路由也不再渲染题卷", $$(".en-card-q").length === 0, $$(".en-card-q").length + " 题");
 
   /* ---------- 5.5 英语入门（21 课 257 词）：单词卡与 22 场考卷 ---------- */
   {
@@ -545,50 +380,9 @@ const reqLog = [];
       "audio 元素 " + $$("article audio").length + " 个");
     ok("这一课排过考也只显示「完成！」，没有考试入口", !!$("#doneBtn") && !$(".exam-entry"), txt(".art-ops").slice(0, 36));
   }
-  {
-    const before = reqLog.length;
-    W.location.hash = "#/exam/enwords/ew-l01";
-    await sleep(2400);
-    ok("进考场才拉这门课的题包（考场脚本若已在别的课上拉过就不重复要）",
-      reqLog.slice(before).some((u) => /enword-exam-data\.js$/.test(u)) &&
-      reqLog.some((u) => /exam-en\.js$/.test(u)) && !shellJs.some((u) => /exam/.test(u)),
-      reqLog.slice(before).join("，"));
-    ok("课末卷 14 题：勾线 2 组、补全与默写共 5 个输入框",
-      $$(".en-card-q").length === 14 && $$(".en-match").length === 2 && $$(".en-write").length === 5,
-      $$(".en-card-q").length + " 题 ｜ 勾线 " + $$(".en-match").length + " ｜ 输入框 " + $$(".en-write").length);
-    ok("补全与默写不给「听」按钮（一听等于把答案念出来）",
-      $$(".en-card-q").filter((c) => /把单词补全|用英语怎么写/.test(c.textContent) &&
-        c.querySelector(".eq-play")).length === 0 &&
-      $$(".en-card-q").filter((c) => /把单词补全|用英语怎么写/.test(c.textContent)).length === 5, "");
-    /* 只有听力题在答题时给播放键：选择题一「听」就等于把答案念出来了 */
-    ok("听音选词 3 题各带一个播放键，选择题一个都不带",
-      $$(".en-card-q").filter((c) => /听录音/.test(c.textContent) && c.querySelector(".eq-play")).length === 3 &&
-      $$(".en-card-q").filter((c) => /对应的英文单词/.test(c.textContent) && c.querySelector(".eq-play")).length === 0,
-      "听力键 " + $$(".en-card-q").filter((c) => /听录音/.test(c.textContent) && c.querySelector(".eq-play")).length +
-      " ｜ 选择题误带的键 " + $$(".en-card-q").filter((c) => /对应的英文单词/.test(c.textContent) && c.querySelector(".eq-play")).length);
-    {
-      const asked = [];
-      W.confirm = (m) => { asked.push(String(m)); return true; };
-      click($("#enSubmit"));
-      await sleep(1000);
-      ok("空卷判 0 分不通过，逐题都回「正确的是什么」",
-        /0\/100/.test(txt("#enResult")) && $$(".en-review li").length === 14,
-        txt("#enResult").replace(/\s+/g, " ").slice(0, 22) + " ｜ 复盘 " + $$(".en-review li").length + " 条");
-      W.confirm = undefined;
-    }
-    {
-      const res = JSON.parse(W.localStorage.getItem("miao_exam_results") || "{}");
-      const prog = JSON.parse(W.localStorage.getItem("miao_progress") || "{}");
-      ok("没考过就不写成绩也不打完成标记",
-        !((res.enwords || {})["ew-l01"] || {}).passed && !((prog.enwords || []).length),
-        JSON.stringify(res.enwords || {}) + " ｜ " + JSON.stringify(prog.enwords || []));
-    }
-    W.location.hash = "#/exam/enwords/ew-l22";
-    await sleep(2200);
-    ok("结课大考 20 题、范围写明 257 个词",
-      $$(".en-card-q").length === 20 && /257 个词/.test(txt(".en-intro")),
-      $$(".en-card-q").length + " 题 ｜ " + txt(".en-intro").replace(/\s+/g, " ").slice(0, 34));
-  }
+  W.location.hash = "#/exam/enwords/ew-l01";
+  await sleep(800);
+  ok("英语入门课末考场也已下线：路由不再渲染题卷", $$(".en-card-q").length === 0, $$(".en-card-q").length + " 题");
 
   /* ---------- 6. 收藏（本机） ---------- */
   W.location.hash = "#/tutorial/english";
@@ -653,14 +447,17 @@ const reqLog = [];
     await sleep(900);
     const navText = txt(".nav-links");
     const opts = $$(".nav-links .nav-soon").map((a) => a.textContent.trim());
-    ok("导航栏「首页」右边：视频与考试已是真页面，幻灯片 / 终生学习还是占位入口",
-      !!$("#navVideo") && !!(W.document.getElementById("navExam")) &&
-      !!$('.nav-links a[href="#/exams"]') && opts.length === 2 &&
-      ["幻灯片", "终生学习"].every((t) => opts.indexOf(t) >= 0) &&
-      navText.indexOf("首页") < navText.indexOf("视频"), navText);
-    ok("考试不再是「筹备中」那批（它有自己的 #/exams 路由）",
-      !opts.some((t) => /考试/.test(t)) && !!$('.nav-links a[href="#/exams"]'), opts.join("，"));
-    ok("四个入口挂在「首页」旁边，不在搜索框那侧（#navRight 里只剩齿轮）",
+    ok("导航栏「首页」右边：视频与题库已是真页面，考试 / 幻灯片 / 终生学习还是占位入口",
+      !!$("#navVideo") && !!$("#navBank") &&
+      !!$('.nav-links a[href="#/bank"]') && opts.length === 3 &&
+      ["考试", "幻灯片", "终生学习"].every((t) => opts.indexOf(t) >= 0) &&
+      navText.indexOf("首页") < navText.indexOf("视频") &&
+      navText.indexOf("视频") < navText.indexOf("题库") &&
+      navText.indexOf("题库") < navText.indexOf("考试"), navText);
+    ok("题库不再是「筹备中」那批（它有自己的 #/bank 路由），考试退成占位入口",
+      !opts.some((t) => /题库/.test(t)) && !!$('.nav-links a[href="#/bank"]') &&
+      opts.some((t) => /考试/.test(t)), opts.join("，"));
+    ok("五个入口挂在「首页」旁边，不在搜索框那侧（#navRight 里只剩齿轮）",
       $$("#navRight .nav-soon").length === 0 && !!$("#navRight #gearBtn"), txt("#navRight"));
     const hash0 = W.location.hash;
     click($$(".nav-links .nav-soon")[0]);
@@ -736,20 +533,10 @@ const reqLog = [];
     W.location.hash = "#/read/cppm/m200";
     await sleep(900);
     got = jsFrom(mark).filter((u) => /\/data\/cppm\//.test(u));
-    ok("点开还挂着占位的第 200 课：拉的是那份占位稿 legacy.js，不是几十份真正文",
-      got.length === 1 && /cppm\/legacy\.js$/.test(got[0]), got.map(short).join("，"));
+    ok("点开第 200 课只拉它那一片正文，不为这一章拖来几十份稿",
+      got.length === 1 && /\/data\/cppm\/p\d+\.js$/.test(got[0]), got.map(short).join("，"));
 
-    /* ⑥ 进考场只要题包与引擎，不为考试拖来整门课正文 */
-    mark = reqLog.length;
-    W.location.hash = "#/exam/cpp/c05";
-    await sleep(4000);
-    got = jsFrom(mark);
-    ok("进 C++ 考场：题包与笔试引擎都来了",
-      got.some((u) => /\/data\/cpp-exam\//.test(u)) && got.some((u) => /exam-paper(-ui)?\.js$/.test(u)),
-      got.map(short).slice(0, 6).join("，"));
-    ok("进考场不拉这门课的正文分片",
-      !got.some((u) => /\/data\/cpp\/p\d+\.js$/.test(u)),
-      got.filter((u) => /\/data\/cpp\//.test(u)).map(short).join("，") || "一片都没拉");
+    /* ⑥ 课末考场的加载账已随界面删除：#/exam/... 不再拉题包与判分器 */
   }
 
   /* ---------- 7.10 视频：列表 / 播放页 / 那三个点（下载与收藏） ---------- */
@@ -951,7 +738,8 @@ const reqLog = [];
       new RegExp("aspect-ratio:" + v0.w + "/" + v0.h).test($("#vPlayer").getAttribute("style") || "") &&
       !/\.v-player video\s*\{[^}]*aspect-ratio/.test(CSS_TEXT),
       $("#vPlayer").getAttribute("style"));
-    ok("左上角的喵站水印在播放器里面，且不吃点击", !!$(".v-player .v-mark") && /喵站/.test(txt(".v-mark")), txt(".v-mark").replace(/\s+/g, " "));
+    ok("左上角的水印在播放器里面、写着 MiaoStation、且不吃点击",
+      !!$(".v-player .v-mark") && /MiaoStation/.test(txt(".v-mark")), txt(".v-mark").replace(/\s+/g, " "));
     ok("标题就是清单里那条名字，元信息带时长 mm:ss",
       txt(".v-title-row h1") === v0.name && /\d\d:\d\d/.test(txt(".v-meta")),
       txt(".v-title-row h1") + " ｜ " + txt(".v-meta").replace(/\s+/g, " "));
@@ -1034,7 +822,11 @@ const reqLog = [];
       $$(".v-card").length === 0 && /这个分类下还没有登记成片/.test(txt("#app")),
       "「" + emptyCat + "」→ " + txt(".empty").slice(0, 24));
 
-    /* ⑧ 收起分类：与首页共用同一个开关（miao_catOpen），一处收起两处都收起 */
+    /* ⑧ 收起分类：与首页共用同一个开关（miao_catOpen），一处收起两处都收起。
+       先模拟「上次是展开的」，再测收起 —— 默认值（第一次进来）是收起。 */
+    W.localStorage.setItem("miao_catOpen", "true");
+    W.location.hash = "#/";
+    await sleep(500);
     W.location.hash = "#/video";
     await sleep(900);
     click($("#vCatToggle"));
@@ -1083,11 +875,12 @@ const reqLog = [];
     /* 先给这台浏览器造一份已知的账，面板里的数字必须与它逐条对得上（不是界面自己编的） */
     W.localStorage.setItem("miao_progress", JSON.stringify({ python: ["l01", "l02", "l03"], git: ["git-l01"] }));
     W.localStorage.setItem("miao_favs", JSON.stringify(["python"]));
-    W.localStorage.setItem("miao_exam_results", JSON.stringify({ python: { l01: { passed: true, best: 88 }, l02: { passed: false, best: 40 } } }));
     W.localStorage.setItem("miao_video_favs", JSON.stringify(["devlog-01"]));
     W.localStorage.setItem("miao_theme", JSON.stringify("light"));
     W.localStorage.setItem("miao_style", JSON.stringify("miao"));
-    W.localStorage.setItem("miao_fs", JSON.stringify(18));
+    W.localStorage.setItem("miao_fs", JSON.stringify(12));
+    W.localStorage.setItem("miao_lang", JSON.stringify("zh"));
+    W.localStorage.setItem("miao_font", JSON.stringify("system"));
 
     click(W.document.getElementById("gearBtn"));
     await sleep(300);
@@ -1110,42 +903,193 @@ const reqLog = [];
       return $("#setBody");
     }
 
-    /* 外观主题：miao / mac 两套完整风格；齿轮只留浅 / 深 / 跟随；字号是数字滑杆 */
+    /* 外观主题：语言 / 字体各占一行（点开是独立的一层）+ miao、mac 两套风格 + 字号方框 */
     await goSec("外观主题");
-    ok("外观主题栏：朴素 / 精致两张卡 + 14–28 的字号滑杆，初始 18px",
-      $$(".skin-opt").length === 2 &&
-      $$(".skin-opt").map((b) => b.querySelector("b").textContent.trim()).join("|") === "朴素|精致" &&
-      !!$("#setFsRange") && $("#setFsRange").min === "14" && $("#setFsRange").max === "28" &&
-      Number($("#setFsRange").value) === 18 && txt("#setFsNow") === "18px",
+    ok("外观主题栏：语言 / 字体 / 整体字号三行 + 页面风格一组（共三组，段标题只剩一个）",
+      $$(".set-group").length === 3 &&
+      $$(".set-group .set-label").map((e) => e.textContent.trim()).join("|") === "页面风格",
+      $$(".set-group .set-label").map((e) => e.textContent.trim()).join("，") || "没有段标题");
+    ok("行式布局：左标题、右控件（语言 / 字体 / 整体字号），前两行是原生下拉、第三行是方框",
+      $$(".set-row").length === 3 &&
+      $$(".set-row").map((b) => b.querySelector(".set-row-k").textContent.trim()).join("|") === "语言|字体|整体字号" &&
+      !!$$(".set-row")[0].querySelector("select#setLangSel") &&
+      !!$$(".set-row")[1].querySelector("select#setFontSel") &&
+      !!$$(".set-row")[2].querySelector("#setFsNum") &&
+      $$(".set-row .set-row-go").length === 0,
+      $$(".set-row").map((b) => b.textContent.replace(/\s+/g, " ").trim()).join(" ｜ "));
+    ok("无边框准则：线色令牌统一置空，分区只靠底色",
+      /--border:\s*transparent/.test(CSS_TEXT) && /--border-strong:\s*transparent/.test(CSS_TEXT) &&
+      /--ide-line:\s*transparent/.test(CSS_TEXT) && /--nav-border:\s*transparent/.test(CSS_TEXT),
+      "线色令牌 → 透明");
+    ok("设置面板只有一种底色：整块共用区域，左栏与面板同色（只有选中项一个浅底）",
+      /--block:\s*#/.test(CSS_TEXT) &&
+      /\.set-pop \{\s*background: var\(--panel\);/.test(CSS_TEXT) &&
+      /\.set-head \{\s*background: transparent;/.test(CSS_TEXT) &&
+      /\.set-nav \{[^}]*background: transparent;/.test(CSS_TEXT) &&
+      /\.set-group \{[^}]*background: transparent;/.test(CSS_TEXT) &&
+      /\.set-body, \.set-body-block \{[^}]*background: transparent;/.test(CSS_TEXT) &&
+      /\.set-nav-item\.on \{ background: var\(--block\);/.test(CSS_TEXT),
+      "一种底色 · 目录不上色");
+    ok("选中态也不画圈：风格卡只换底色，正文小标题的 4px 竖条换成浅底块",
+      /\.skin-opt\.on \{\s*box-shadow: none;/.test(CSS_TEXT) &&
+      /\.article h2 \{[^}]*border-left: 0;/.test(CSS_TEXT),
+      "无描边 / 无竖条");
+    ok("页面风格三张卡并排（照参考的「外观」那一组），中间不再分块",
+      /\.skin-grid \{[^}]*grid-template-columns: repeat\(3/.test(CSS_TEXT) &&
+      $$(".skin-opt").length === 3,
+      $$(".skin-opt").map((b) => b.querySelector("b").textContent).join(" ｜ "));
+    ok("下拉列表：原生 select + 自绘小三角，没有边框（无边框准则），底色用 --block",
+      /\.set-select \{[^}]*appearance: none;/.test(CSS_TEXT) &&
+      /\.set-select \{[^}]*border: 0;/.test(CSS_TEXT) &&
+      /\.set-select \{[^}]*background: var\(--block\);/.test(CSS_TEXT) &&
+      /\.set-select-wrap::after \{[^}]*transform: rotate\(45deg\);/.test(CSS_TEXT) &&
+      !/\.pick-opt/.test(CSS_TEXT),
+      "select + 自绘三角 / 无边框");
+    ok("字号就是一个能填数字的小方框（48×30），px 用正文色（深色下近白）写在右边",
+      /\.fs-num \{[^}]*width: 48px;/.test(CSS_TEXT) &&
+      /\.fs-num \{[^}]*height: 30px;/.test(CSS_TEXT) &&
+      (CSS_TEXT.match(/\.fs-unit \{[^}]*color: ([^;]+);/g) || []).pop()
+        .indexOf("var(--text)") > 0,
+      (CSS_TEXT.match(/\.fs-unit \{[^}]*color: ([^;]+);/g) || ["没找到"]).pop());
+    ok("文档代码演示与考试编辑器同一套字：--code-font 首选项与编辑器 FONT_STACK 一致",
+      /--code-font: "JetBrainsMono Nerd Font Mono", "JetBrainsMono NFM", "JetBrains Mono", "Fira Code"/.test(CSS_TEXT) &&
+      /FONT_STACK = "'JetBrainsMono Nerd Font Mono','JetBrainsMono NFM','JetBrains Mono','Fira Code'/
+        .test(fs.readFileSync(path.join(DEV, "frontend/assets/js/code-editor.js"), "utf8")),
+      (CSS_TEXT.match(/--code-font: [^;]+/) || ["没有 --code-font"])[0].slice(0, 92));
+    ok("正文代码块 / 行内代码 / 题面示例都挂 --code-font，并带编辑器那套连字",
+      /\.code-block code,[\s\S]{0,220}font-family: var\(--code-font\)/.test(CSS_TEXT) &&
+      /font-feature-settings: "calt" 1;/.test(CSS_TEXT) &&
+      /\.code-head \.lang,[\s\S]{0,80}/.test(CSS_TEXT) &&
+      /\.algo-example-text code \{[\s\S]{0,200}font-family: var\(--code-font\)/.test(CSS_TEXT),
+      "code-block / lang / md-code / example");
+    ok("--mono 没被顺手改掉：音标、词卡、按钮这些 UI 的等宽字还是原来那套",
+      /--mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;/.test(CSS_TEXT),
+      (CSS_TEXT.match(/--mono: [^;]+/) || ["没有"])[0].slice(0, 80));
+    ok("精致风格不再改设置面板的尺寸：面板宽度 / 头部内边距 / 正文字号与朴素一致",
+      !/\[data-style="mac"\] \.set-pop \{[^}]*width:/.test(CSS_TEXT) &&
+      !/\[data-style="mac"\] \.set-head \{[^}]*padding: 20px/.test(CSS_TEXT) &&
+      !/\[data-style="mac"\] \.set-body \{[^}]*padding: 26px/.test(CSS_TEXT) &&
+      !/\[data-style="mac"\] \.set-head h3 \{[^}]*font-size: 1.15rem/.test(CSS_TEXT),
+      "两套风格同一块面板");
+    ok("字号只能填：number 框、8–48、默认 12，没有上下箭头（滑杆那套也不再回来）",
+      !!$("#setFsNum") && $("#setFsNum").type === "number" &&
+      $("#setFsNum").min === "8" && $("#setFsNum").max === "48" &&
+      Number($("#setFsNum").value) === 12 &&
+      $$(".fs-step").length === 0 && $$(".fs-arrow").length === 0 &&
+      !$("#setFsRange") && !$("#setFsNow") && !$("#gearFsRange"),
+      $("#setFsNum") ? $("#setFsNum").outerHTML.slice(0, 70) : "没有方框");
+    ok("正文标题恢复层级：h2 / h3 / h4 各有字号，标题不再铺一块浅蓝底",
+      /\.article h2 \{[^}]*font-size: 1\.5rem/.test(CSS_TEXT) &&
+      /\.article h3 \{[^}]*font-size: 1\.22rem/.test(CSS_TEXT) &&
+      /\.article h4 \{[^}]*font-size: 1\.06rem/.test(CSS_TEXT) &&
+      /\.article h2 \{[^}]*background: none/.test(CSS_TEXT),
+      "h2 1.5 / h3 1.22 / h4 1.06");
+    ok("三档消耗：性能（低消耗，占位灰着）/ 朴素（中消耗）/ 精致（高消耗）",
+      $$(".skin-opt").length === 3 &&
+      $$(".skin-opt").map((b) => b.querySelector("b").textContent.trim()).join("|") === "性能|朴素|精致" &&
+      $$(".skin-opt").map((b) => b.querySelector(".skin-copy span").textContent.trim()).join("|") === "低消耗|中消耗|高消耗" &&
+      $$(".skin-opt.soon").length === 1 && $$(".skin-opt.soon")[0].dataset.skin === "perf" &&
+      /即将上线/.test($$(".skin-opt.soon")[0].textContent),
       $$(".skin-opt").map((b) => b.textContent.trim().replace(/\s+/g, " ")).join(" ｜ "));
-    ok("齿轮的外观主题只剩浅色 / 深色 / 跟随三档，粉色不在这排",
-      $$("#segInMenu button").length === 3 &&
-      $$("#segInMenu button").map((b) => b.textContent.trim()).join("|") === "浅色|深色|跟随",
-      $$("#segInMenu button").map((b) => b.textContent.trim()).join("，"));
-    click($$(".skin-opt").find((b) => b.dataset.skin === "mac"));
+    ok("性能那张只是占位：点了不切风格，只给一句提示",
+      (() => {
+        const before = W.document.documentElement.getAttribute("data-style");
+        click($$(".skin-opt.soon")[0]);
+        return W.document.documentElement.getAttribute("data-style") === before &&
+          $$(".skin-opt.soon").length === 1 && /还在做/.test(txt("#toast"));
+      })(),
+      txt("#toast").slice(0, 30));
+
+    /* 语言：原生下拉列表（不再是独立弹层），四档各用自己的语言写 */
+    const langSel = $("#setLangSel");
+    ok("语言是下拉列表：一行一个 <select>，四档各用自己的语言写（中文 / English / 한국어 / 日本語），当前那档 selected",
+      !!langSel && langSel.tagName === "SELECT" &&
+      [...langSel.options].map((o) => o.textContent.trim()).join("|") === "中文|English|한국어|日本語" &&
+      [...langSel.options].map((o) => o.value).join("|") === "zh|en|ko|ja" &&
+      langSel.options[langSel.selectedIndex].value === "zh" &&
+      [...langSel.options].every((o) => !!o.getAttribute("lang")) &&
+      !$(".pick-mask") && !$(".pick-pop"),
+      [...langSel.options].map((o) => o.textContent.trim()).join("，"));
+    langSel.value = "en";
+    langSel.dispatchEvent(new W.Event("change", { bubbles: true }));
+    await sleep(700);
+    ok("在下拉里选 English：不刷新页面，html lang / data-lang 换到 en，本机存 miao_lang=en，下拉显示 English",
+      W.document.documentElement.getAttribute("lang") === "en" &&
+      W.document.documentElement.getAttribute("data-lang") === "en" &&
+      JSON.parse(W.localStorage.getItem("miao_lang") || '""') === "en" &&
+      $("#setLangSel").options[$("#setLangSel").selectedIndex].textContent.trim() === "English",
+      W.document.documentElement.getAttribute("lang") + " ｜ " + W.localStorage.getItem("miao_lang"));
+    ok("换语言当场生效（不刷新）：左栏七栏、面板标题、关闭钮全变英文",
+      $$(".set-nav-item").map((b) => b.textContent.trim()).join("|") ===
+      "Appearance|Notice|Sponsor|Repository|Join us|Learning|Contact" &&
+      txt(".set-head h3") === "Settings" && txt("#setClose") === "Close",
+      $$(".set-nav-item").map((b) => b.textContent.trim()).join("，"));
+    ok("导航五颗与搜索框也跟着换（Home / Videos / Bank / Exams / Slides / Lifelong）",
+      $$(".nav-links a").slice(0, 6).map((a) => a.textContent.trim()).join("|") === "Home|Videos|Bank|Exams|Slides|Lifelong" &&
+      /Search tutorials/.test($("#navSearch").getAttribute("placeholder")),
+      $$(".nav-links a").slice(0, 6).map((a) => a.textContent.trim()).join(" ｜ "));
+    ok("页脚两颗入口也换：Join us / Sponsor，版权那行跟着换",
+      txt("#joinBtn") === "Join us" && txt("#sponsorBtn") === "Sponsor" &&
+      /free forever/.test(txt("footer .container span")),
+      txt("#joinBtn") + " ｜ " + txt("#sponsorBtn"));
+    const langSel2 = $("#setLangSel");
+    langSel2.value = "zh";
+    langSel2.dispatchEvent(new W.Event("change", { bubbles: true }));
+    await sleep(700);
+    ok("下拉里切回中文：面板、导航、lang 属性、本机那份都回来了（不是刷新回来的）",
+      W.document.documentElement.getAttribute("lang") === "zh-CN" &&
+      $$(".set-nav-item").map((b) => b.textContent.trim()).join("|") === "外观主题|公告|赞助|开源仓库|加入我们|学习记录|建议" &&
+      $$(".nav-links a").slice(0, 6).map((a) => a.textContent.trim()).join("|") === "首页|视频|题库|考试|幻灯片|终生学习" &&
+      JSON.parse(W.localStorage.getItem("miao_lang") || '""') === "zh",
+      $$(".nav-links a").slice(0, 6).map((a) => a.textContent.trim()).join(" ｜ "));
+
+    /* 字体：同样是原生下拉，六档各自用那套字体排（控件自己不换字，option 带 font-family） */
+    const fontSel = $("#setFontSel");
+    ok("字体也是下拉列表：六档，option 上各带 data-font（样式表里有对应的 font-family）",
+      !!fontSel && fontSel.tagName === "SELECT" &&
+      [...fontSel.options].map((o) => o.textContent.trim()).join("|") === "系统默认|黑体|宋体|楷体|圆体|等宽" &&
+      [...fontSel.options].map((o) => o.dataset.font).join("|") === "system|sans|serif|kai|round|mono" &&
+      fontSel.options[fontSel.selectedIndex].value === "system" &&
+      /\.set-select\[data-font="serif"\], option\[data-font="serif"\] \{[^}]*Songti/.test(CSS_TEXT) &&
+      /\.set-select\[data-font="mono"\], option\[data-font="mono"\] \{[^}]*--mono/.test(CSS_TEXT),
+      [...fontSel.options].map((o) => o.textContent.trim()).join("，"));
+    fontSel.value = "serif";
+    fontSel.dispatchEvent(new W.Event("change", { bubbles: true }));
+    await sleep(600);
+    ok("在下拉里选宋体：data-font=serif，本机存 miao_font=serif，控件自己也换成宋体（data-font 跟着走）",
+      W.document.documentElement.getAttribute("data-font") === "serif" &&
+      JSON.parse(W.localStorage.getItem("miao_font") || '""') === "serif" &&
+      $("#setFontSel").getAttribute("data-font") === "serif" &&
+      $("#setFontSel").value === "serif",
+      W.document.documentElement.getAttribute("data-font") + " ｜ " + W.localStorage.getItem("miao_font"));
+    const fontSel2 = $("#setFontSel");
+    fontSel2.value = "system";
+    fontSel2.dispatchEvent(new W.Event("change", { bubbles: true }));
+    await sleep(600);
+    ok("点回系统默认：data-font=system（还原成 miao / mac 各自的原字栈）",
+      W.document.documentElement.getAttribute("data-font") === "system" &&
+      JSON.parse(W.localStorage.getItem("miao_font") || '""') === "system",
+      W.document.documentElement.getAttribute("data-font"));
+
+    /* 字号方框：在范围里写多少就是多少，出界的夹回来，箭头 ±1 */
+    const fsn = $("#setFsNum");
+    fsn.value = "22";
+    fsn.dispatchEvent(new W.Event("input", { bubbles: true }));
     await sleep(400);
-    ok("点 mac：data-style 真切到 mac，卡片点亮，本机存 miao_style=mac",
-      W.document.documentElement.getAttribute("data-style") === "mac" &&
-      $$(".skin-opt.on").length === 1 && $$(".skin-opt.on")[0].dataset.skin === "mac" &&
-      JSON.parse(W.localStorage.getItem("miao_style") || '""') === "mac",
-      W.document.documentElement.getAttribute("data-style") + " ｜ " + W.localStorage.getItem("miao_style"));
-    click($$(".skin-opt").find((b) => b.dataset.skin === "miao"));
-    await sleep(400);
-    ok("点回 miao：data-style 回到 miao，卡片换边，主题没被顺手改掉",
-      W.document.documentElement.getAttribute("data-style") === "miao" &&
-      $$(".skin-opt.on").length === 1 && $$(".skin-opt.on")[0].dataset.skin === "miao" &&
-      JSON.parse(W.localStorage.getItem("miao_style") || '""') === "miao" &&
-      W.document.documentElement.getAttribute("data-theme") === "light",
-      W.document.documentElement.getAttribute("data-style") + " ｜ " + W.localStorage.getItem("miao_style"));
-    const fsr = $("#setFsRange");
-    fsr.value = "22";
-    fsr.dispatchEvent(new W.Event("input", { bubbles: true }));
-    await sleep(400);
-    ok("字号滑杆拖到 22px：整站立即生效，本机存住，齿轮滑杆与两处数值同步",
+    ok("字号方框里写 22：整站立即生效，本机存住，齿轮那一格同步",
       W.document.documentElement.style.getPropertyValue("--fs-base") === "22px" &&
-      W.localStorage.getItem("miao_fs") === "22" &&
-      $("#gearFsRange").value === "22" && txt("#gearFsNow") === "22px" && txt("#setFsNow") === "22px",
+      W.localStorage.getItem("miao_fs") === "22" && $("#gearFsNum").value === "22",
       W.document.documentElement.style.getPropertyValue("--fs-base") + " ｜ " + W.localStorage.getItem("miao_fs"));
+    fsn.value = "99";
+    fsn.dispatchEvent(new W.Event("input", { bubbles: true }));
+    await sleep(200);
+    ok("写出界（99）不生效，整站还停在 22px —— 不会因为一次手滑变成巨字",
+      W.document.documentElement.style.getPropertyValue("--fs-base") === "22px" &&
+      W.localStorage.getItem("miao_fs") === "22",
+      W.document.documentElement.style.getPropertyValue("--fs-base"));
+    fsn.value = "22";
+    fsn.dispatchEvent(new W.Event("input", { bubbles: true }));
+    await sleep(200);
 
     await goSec("公告");
     ok("公告标题自己一行、正文往下拉一行（不跟「喵站公告」挤在同一行）",
@@ -1192,9 +1136,9 @@ const reqLog = [];
       !/提交成功|已收到你的建议/.test(txt(".set-body")), "只剩邮箱");
 
     await goSec("学习记录");
-    ok("学习记录读的是本机存着的那份，不是内存里的 state：章数、门数、收藏、考过几场、视频收藏几条",
+    ok("学习记录读的是本机存着的那份，不是内存里的 state：章数、门数、收藏、视频收藏几条",
       /学过 4 章（2 门课）/.test(txt(".set-body")) && /收藏 1 门教程/.test(txt(".set-body")) &&
-      /考过 1 场/.test(txt(".set-body")) && /收藏 1 条视频/.test(txt(".set-body")),
+      /收藏 1 条视频/.test(txt(".set-body")),
       txt(".set-p").replace(/\s+/g, " ").slice(0, 70));
     ok("下面那串清单是真按课程列的（两门，按学完的章数排），不是写死的句子",
       $$(".set-list li").length === 2 && /Python/.test($$(".set-list li")[0].textContent) &&
@@ -1206,9 +1150,11 @@ const reqLog = [];
     const ta = $("#setJson");
     let snap = null;
     try { snap = JSON.parse(ta.value); } catch (e) { snap = null; }
-    ok("导出：文本框里是一份合法 JSON，七个键全在（主题 / 风格 / 字号 / 进度 / 收藏 / 成绩 / 视频收藏）",
+    ok("导出：文本框里是一份合法 JSON，八个键全在（主题 / 风格 / 字号 / 语言 / 字体 / 进度 / 收藏 / 视频收藏）",
       !!snap && snap.kind === "miao-progress" && !ta.classList.contains("hidden") &&
-      Object.keys(snap.data).length === 7,
+      Object.keys(snap.data).length === 8 &&
+      ["miao_theme", "miao_style", "miao_fs", "miao_lang", "miao_font",
+        "miao_progress", "miao_favs", "miao_video_favs"].every((k) => k in snap.data),
       snap ? Object.keys(snap.data).join("，") : "JSON 解析不了");
 
     /* 导入：换一份进度进去，localStorage、内存里的 state、面板上那行数字都要跟着变 */
@@ -1216,7 +1162,7 @@ const reqLog = [];
       app: "喵站", kind: "miao-progress", version: 1, at: "2026-11-06T00:00:00.000Z",
       data: {
         miao_progress: { python: ["l01", "l02", "l03", "l04", "l05"], enwords: ["ew-l01"] },
-        miao_favs: ["python", "git"], miao_exam_results: {}, miao_video_favs: [],
+        miao_favs: ["python", "git"], miao_video_favs: [],
         miao_theme: "pink", miao_style: "mac", miao_fs: 17
       }
     };
@@ -1229,8 +1175,8 @@ const reqLog = [];
     ok("导入：文件里的进度真写回本机（python 5 章 + enwords 1 章）",
       (after.python || []).length === 5 && (after.enwords || []).length === 1, JSON.stringify(after));
     ok("导入后面板当场重算，不是还对着旧数字",
-      /学过 6 章（2 门课）/.test(txt(".set-body")) && /收藏 2 门教程/.test(txt(".set-body")) &&
-      /考过 0 场/.test(txt(".set-body")), txt(".set-p").replace(/\s+/g, " ").slice(0, 70));
+      /学过 6 章（2 门课）/.test(txt(".set-body")) && /收藏 2 门教程/.test(txt(".set-body")),
+      txt(".set-p").replace(/\s+/g, " ").slice(0, 70));
     ok("导入也带主题、风格与字号：整站跟着换过去（state 是真读回来了）",
       W.document.documentElement.getAttribute("data-theme") === "pink" &&
       W.document.documentElement.getAttribute("data-style") === "mac" &&
@@ -1265,475 +1211,236 @@ const reqLog = [];
       !$(".set-pop"), $(".set-pop") ? "还在" : "收掉了");
     W.localStorage.setItem("miao_progress", "{}");
     W.localStorage.setItem("miao_favs", "[]");
-    W.localStorage.setItem("miao_exam_results", "{}");
     W.localStorage.setItem("miao_video_favs", "[]");
     W.localStorage.setItem("miao_theme", '"auto"');
     W.localStorage.setItem("miao_style", '"miao"');
     W.localStorage.setItem("miao_fs", "18");
   }
 
-  /* ---------- 7.13 导航「考试」：首页同款筛选 + 一行一题 ---------- */
+  /* ---------- 7.13 题库做题页（继承来的「两数之和」）：语言 / 题解两方法 / 运行提交 / 运行记录 ----------
+     「考试」页已下线，原来的题并进题库；这里直接走 #/bank/two-sum，验的还是同一套做题 / 判分界面。 */
   {
-    W.location.hash = "#/exams";
-    await sleep(1500);
-    ok("考试页走的是自己的 #/exams，不碰课末考试的 #/exam/<课>/<章>",
-      !!$(".algo-line") && W.location.hash === "#/exams", W.location.hash);
-    ok("导航里的「考试」在考试页亮起来（离开时会灭，不会全站都亮）",
-      $("#navExam").classList.contains("on") && !$("#navVideo").classList.contains("on"),
-      txt("#navExam"));
-    ok("左上角「考试」用考试页统一标题（1.6rem，28px 顶距）",
-      txt(".page-title") === "考试" &&
-      /\.algo-page \.page-title\s*\{[^}]*font-size:\s*1\.6rem/.test(CSS_TEXT) &&
-      /\.algo-page \.page-title\s*\{[^}]*margin:\s*28px 0 6px/.test(CSS_TEXT), txt(".page-title"));
-    ok("分类栏复用首页：题型是哈希表 / 数组 / 栈这种，不再摆编程语言",
-      !!$(".filter-bar .cat-group .cat-head .chip") && !!$(".cat-row .cat-big") &&
-      txt(".cat-big") === "题型" &&
-      $$(".cat-row .chip").map((a) => a.textContent.trim()).join("|") === "数组|哈希表|数学|栈|双指针|二分查找|动态规划|滑动窗口|排序",
-      $$(".cat-row .chip").map((a) => a.textContent.trim()).join("|"));
-    ok("难度栏也复用首页，名字改成全部难度 / 简单 / 中等 / 困难",
-      $$(".filter-bar").length === 2 &&
-      Array.from($$(".filter-bar")[1].querySelectorAll(".chip")).map((a) => a.textContent.trim()).join("|") === "全部难度|简单|中等|困难",
-      Array.from($$(".filter-bar")[1].querySelectorAll(".chip")).map((a) => a.textContent.trim()).join("|"));
-    {
-      const eTitle = $(".page-title"), eBar = $(".filter-bar"), eList = $("#algoList");
-      const chip = $$(".cat-row .chip")[0];
-      click(chip);
-      await sleep(500);
-      ok("考试换题型：只换 #algoList 里的题目行，标题与筛选栏节点不动",
-        $(".page-title") === eTitle && $(".filter-bar") === eBar && $("#algoList") === eList &&
-        /cat=/.test(W.location.hash) && $$(".algo-line").length === 2,
-        W.location.hash);
-      click($(".cat-head .chip"));
-      await sleep(400);
-    }
-    ok("列表没有表头、没有简介、没有统计卡；13 道题一行一道",
-      !$(".algo-table") && !$("thead") && !$(".algo-head") && !$(".algo-lead") &&
-      !$(".algo-kpis") && !$(".algo-summary") && $$(".algo-line").length === 13,
-      $$(".algo-line").length + " 行");
-    ok("考试列表（miao / mac）：奇数行灰色微圆角方块、偶数行纯文字、没有分隔线",
-      /\.algo-lines\s*\{[^}]*border-top:\s*0/.test(CSS_TEXT) &&
-      /\.algo-line\s*\{[^}]*border-bottom:\s*0[^}]*border-radius:\s*10px[^}]*background:\s*transparent/.test(CSS_TEXT) &&
-      /\.algo-line:nth-child\(odd\)\s*\{[^}]*background:\s*var\(--bg-mute\)/.test(CSS_TEXT) &&
-      /\.algo-line:hover\s*\{[^}]*background:\s*transparent/.test(CSS_TEXT), "见 CSS");
-    ok("考试页标题与筛选两种风格都走苹果模式",
-      /\.algo-page \.page-title\s*\{[^}]*font-size:\s*1\.6rem/.test(CSS_TEXT) &&
-      /\.algo-page \.chip\s*\{[^}]*background:\s*transparent/.test(CSS_TEXT), "见 CSS");
-    ok("第一行：题目在最左，难度 / 结果往左靠，最右一颗收藏星，语言不再显示",
-      txt(".algo-line-title") === "1. 两数之和" &&
-      Array.from($$(".algo-line")[0].querySelectorAll(".algo-line-meta > span")).map((x) => x.textContent.trim()).join("|") === "简单|未过" &&
-      !!$$(".algo-line")[0].querySelector(".algo-line-meta .algo-fav"),
-      txt(".algo-line-title") + " ｜ " + Array.from($$(".algo-line")[0].querySelectorAll(".algo-line-meta > span")).map((x) => x.textContent.trim()).join("|"));
-    ok("题目占满左边、右侧一簇贴右（title flex:1；meta flex:0 0 auto）",
-      /\.algo-line-title\s*\{[^}]*flex:\s*1 1 auto/.test(CSS_TEXT) &&
-      /\.algo-line-meta\s*\{[^}]*flex:\s*0 0 auto/.test(CSS_TEXT), "");
-    ok("颜色：简单绿 / 中等黄 / 困难红；未过灰 / 通过绿",
-      /\.algo-line-meta \.lv\.easy\s*\{[^}]*color:\s*var\(--ok-ink\)/.test(CSS_TEXT) &&
-      /\.algo-line-meta \.lv\.medium\s*\{[^}]*color:\s*var\(--warn-ink\)/.test(CSS_TEXT) &&
-      /\.algo-line-meta \.lv\.hard\s*\{[^}]*color:\s*var\(--danger-ink\)/.test(CSS_TEXT) &&
-      /\.algo-line-meta \.state\.no\s*\{[^}]*color:\s*var\(--text-3\)/.test(CSS_TEXT) &&
-      /\.algo-line-meta \.state\.pass\s*\{[^}]*color:\s*var\(--green\)/.test(CSS_TEXT), "");
-    ok("没有排名 / 击败百分比 / 通过率这些力扣社交件",
-      !/排名|击败|通过率|排行榜/.test(txt("#app")), txt("#app").slice(0, 60));
-    ok("首屏那 5 份壳没有因为题库变多（题库脚本是进 #/exams 才拉的）",
-      shellJs.length === 5 && reqLog.some((u) => /\/js\/algo-ui\.js$/.test(u)) &&
-      reqLog.some((u) => /\/data\/algo-exam-data\.js$/.test(u)), shellJs.join("，"));
-    ok("列表页只要题面 + 列表界面，判分器留到做题页才拉",
-      !reqLog.some((u) => /\/js\/algo-judge\.js$/.test(u)), "已经拉了判分器");
-
-    click(Array.from($$(".filter-bar")[1].querySelectorAll(".chip")).find((a) => a.textContent.trim() === "困难"));
-    await sleep(700);
-    ok("点难度「困难」：只剩 2 道，地址带上 diff",
-      $$(".algo-line").length === 2 && /diff=/.test(W.location.hash),
-      $$(".algo-line").length + " 行 ｜ " + W.location.hash);
-    click($$(".filter-bar")[1].querySelectorAll(".chip")[0]);    // 全部难度
-    await sleep(700);
-    ok("点「全部难度」回到 13 道", $$(".algo-line").length === 13, $$(".algo-line").length + " 行");
-
-    click($$(".cat-row .chip").find((a) => a.textContent.trim() === "哈希表"));
-    await sleep(700);
-    ok("点题型「哈希表」：只剩两数之和，地址带上 cat",
-      $$(".algo-line").length === 1 && /cat=.+/.test(W.location.hash),
-      $$(".algo-line").length + " 行 ｜ " + W.location.hash);
-    click($$(".cat-row .chip").find((a) => a.textContent.trim() === "数组"));
-    await sleep(700);
-    ok("点题型「数组」：合并两个有序数组 + 移动零两题",
-      $$(".algo-line").length === 2 &&
-      $$(".algo-line-title").map((a) => a.textContent.trim()).join("|").indexOf("合并两个有序数组") >= 0,
-      $$(".algo-line").length + " 行");
-    click($$(".cat-head .chip")[0]);                             // 全部
-    await sleep(700);
-    ok("点「全部」回到 13 道", $$(".algo-line").length === 13, $$(".algo-line").length + " 行");
-
-    const examStyle = W.document.documentElement.getAttribute("data-style");
-    W.document.documentElement.setAttribute("data-style", "mac");
-    click($(".algo-line-title"));
-    const examXfade = !!$(".route-xfade");
-    await sleep(900);
-    ok("精致风格点题进做题页：交叉虚化切换，左题面右编辑器，地址是 #/exams/two-sum",
-      examXfade && !!$(".algo-problem") && !!$("#algoTa") && W.location.hash === "#/exams/two-sum", W.location.hash);
-    W.document.documentElement.setAttribute("data-style", examStyle || "miao");
-    ok("进做题页才把判分器拉进来（列表页不背这 200 KB）",
-      reqLog.some((u) => /\/js\/algo-judge\.js$/.test(u)),
-      reqLog.filter((u) => /algo-judge/.test(u)).join("，"));
-    ok("做题页标题只留题号、题目名、难度，没有面包屑与分类标签",
-      /1\. 两数之和/.test(txt(".algo-title-row")) && /简单/.test(txt(".algo-title-row")) &&
-      !$(".algo-crumb") && !$(".algo-meta") && !$(".algo-tag"),
-      txt(".algo-title-row"));
-    /* 左题面右代码栏：两栏是 .algo-problem 的直接子节点，顺序就是 desc → workspace */
-    {
-      const cols = Array.from($(".algo-problem").children).map((el) => el.className);
-      ok("左题面 / 右代码中间有可拖的分隔条：.algo-desc → .algo-vsplit → .algo-workspace",
-        cols.length === 3 && cols[0] === "algo-desc" && cols[1] === "algo-vsplit" && cols[2] === "algo-workspace",
-        cols.join(" ｜ "));
-    }
-    ok("代码栏顶栏是 .algo-workspace 的第一个子元素（顶栏 → 编辑器 → 状态条 → 底部面板）",
-      !!$(".algo-workspace") && $(".algo-workspace").firstElementChild === $(".algo-code-head"),
-      $(".algo-workspace") && $(".algo-workspace").firstElementChild
-        ? $(".algo-workspace").firstElementChild.className : "无");
-    ok("右上角只留一个「运行」：提交下拉不进 DOM，重置 / 全屏 / 折叠仍在 .algo-ops 里",
-      !!$(".algo-code-head .algo-ops #algoRun") &&
-      !$("#algoSubmit") && !$("#algoActionMore") && !$("#algoActionMenu") &&
-      !!$(".algo-code-head .algo-ops #algoReset") &&
-      !!$(".algo-code-head .algo-ops #algoGear") &&
-      $("#algoGear").nextElementSibling === $("#algoReset") &&
-      !!$(".algo-code-head .algo-ops #algoFull") &&
-      !!$(".algo-code-head .algo-ops #algoCodeToggle") &&
-      $("#algoFull").nextElementSibling === $("#algoCodeToggle"),
-      $$(".algo-ops > button").map((b) => b.id).join("，"));
-    ok("测试面板的全屏也在收起左边（.algo-console-tools 里先全屏后折叠）",
-      !!$("#algoConsoleFull") && $("#algoConsoleFull").nextElementSibling === $("#algoConsoleToggle") &&
-      !!$("#algoConsoleFull").closest(".algo-console-tools"),
-      $$(".algo-console-tools > button").map((b) => b.id).join("，"));
-    ok("两条分隔条都在：左右拖题面 / 代码，上下拖代码 / 测试面板",
-      !!$("#algoVSplit") && !!$("#algoHSplit") &&
-      /--algo-desc-w/.test(CSS_TEXT) && /--algo-console-h/.test(CSS_TEXT),
-      "见 DOM / CSS");
-    {
-      click($("#algoFull"));
-      await sleep(150);
-      const codeFull = $("#algoProblem").classList.contains("code-full");
-      click($("#algoFull"));
-      await sleep(150);
-      click($("#algoConsoleFull"));
-      await sleep(150);
-      const consoleFull = $(".algo-workspace").classList.contains("console-full");
-      click($("#algoConsoleFull"));
-      await sleep(150);
-      ok("全屏按钮能收起 / 展开代码区和测试面板",
-        codeFull && consoleFull && !$("#algoProblem").classList.contains("code-full") &&
-        !$(".algo-workspace").classList.contains("console-full"),
-        codeFull + "/" + consoleFull);
-    }
-    {
-      const problemEl = $("#algoProblem"), wsEl = $(".algo-workspace");
-      const oldProblemRect = problemEl.getBoundingClientRect;
-      const oldWsRect = wsEl.getBoundingClientRect;
-      problemEl.getBoundingClientRect = () => ({ left: 0, width: 1000, right: 1000, top: 0, bottom: 800, height: 800 });
-      wsEl.getBoundingClientRect = () => ({ left: 0, width: 1000, right: 1000, top: 0, bottom: 800, height: 800 });
-      $("#algoVSplit").dispatchEvent(new W.MouseEvent("pointerdown", { bubbles: true, button: 0 }));
-      W.document.dispatchEvent(new W.MouseEvent("pointermove", { bubbles: true, clientX: 600 }));
-      W.document.dispatchEvent(new W.MouseEvent("pointerup", { bubbles: true }));
-      $("#algoHSplit").dispatchEvent(new W.MouseEvent("pointerdown", { bubbles: true, button: 0 }));
-      W.document.dispatchEvent(new W.MouseEvent("pointermove", { bubbles: true, clientY: 500 }));
-      W.document.dispatchEvent(new W.MouseEvent("pointerup", { bubbles: true }));
-      problemEl.getBoundingClientRect = oldProblemRect;
-      wsEl.getBoundingClientRect = oldWsRect;
-      ok("两条分隔条真能拖动：左右 60%、上下 300px",
-        problemEl.style.getPropertyValue("--algo-desc-w") === "60%" &&
-        wsEl.style.getPropertyValue("--algo-console-h") === "300px" &&
-        !W.document.body.classList.contains("algo-resizing-x") &&
-        !W.document.body.classList.contains("algo-resizing-y"),
-        problemEl.style.getPropertyValue("--algo-desc-w") + " / " + wsEl.style.getPropertyValue("--algo-console-h"));
-    }
-    ok(".algo-ops 靠 margin-left:auto 贴到右上角（CSS 源码证据）",
-      /\.algo-ops\s*\{[^}]*margin-left:\s*auto/.test(CSS_TEXT));
-    ok("代码栏标题「代码」、默认语言 C++，起始代码没有「在这里写代码」注释",
-      txt(".algo-code-title") === "代码" && /^C\+\+/.test(txt(".algo-lang")) &&
-      /#include/.test($("#algoTa").value) && !/在这里写代码/.test($("#algoTa").value),
-      txt(".algo-lang") + " ｜ " + $("#algoTa").value.split("\n")[0]);
-    {
-      click($("#algoRun"));
-      await sleep(250);
-      const guide = $(".algo-cpp-guide");
-      const osTabs = $$(".cpp-os-tab").map((b) => b.textContent.trim()).join("|");
-      const linuxCmd = txt("#cppSteps");
-      click($$(".cpp-os-tab").find((b) => b.dataset.os === "win"));
-      await sleep(100);
-      const winCmd = txt("#cppSteps");
-      click($$(".cpp-os-tab").find((b) => b.dataset.os === "mac"));
-      await sleep(100);
-      const macCmd = txt("#cppSteps");
-      ok("C++ 默认不假装浏览器判题：运行打开本地环境指南，Linux / Windows / macOS 三套命令 + 下载 main.cpp",
-        !!guide && osTabs === "Linux|Windows|macOS" && /g\+\+/.test(linuxCmd) &&
-        /MSYS2|main\.exe/.test(winCmd) && /xcode-select|clang\+\+/.test(macCmd) &&
-        !!$("#cppDownload"), linuxCmd.slice(0, 40));
-      $("#cppGuideClose").click();
-      await sleep(100);
-    }
-    {
-      click($("#algoLangBtn"));
-      await sleep(200);
-      const opts = $$(".algo-lang-option").map((b) => b.textContent.trim()).join("|");
-      const menuOpen = !$("#algoLangMenu").classList.contains("hidden");
-      const langPortal = $("#algoLangMenu").parentNode === W.document.body &&
-        $("#algoLangMenu").style.zIndex === "1200" &&
-        /\.algo-lang-portal\s*\{[^}]*background-color:\s*var\(--panel\)/.test(CSS_TEXT);
-      click($$(".algo-lang-option").find((b) => b.dataset.lang === "py3"));
-      await sleep(300);
-      ok("语言菜单可点：C++ / Python 3 两项，切到 Python 3 后换成 Python 初始代码、注释已去掉",
-        menuOpen && langPortal && opts === "C++|Python 3" &&
-        /Python 3/.test(txt(".algo-lang")) && /def two_sum/.test($("#algoTa").value) &&
-        !/在这里写代码/.test($("#algoTa").value) && !!$("#algoTa"), opts);
-      ok("选完语言后菜单收回代码栏，不留在 body 上",
-        $("#algoLangMenu").parentNode !== W.document.body,
-        $("#algoLangMenu").parentNode === W.document.body ? "还在 body" : "已收回");
-    }
-    ok("示例输入 / 输出带代码高光（数字被高光尺包成 .rd-num）",
-      $$(".algo-example-text code .rd-num").length >= 2,
-      $$(".algo-example-text code .rd-num").length + " 个高光数字");
-    ok("演示和提示都只放文字，不再有卡片 / 提示头",
-      !!$(".algo-example-text") && !!$(".algo-hint-text") && !$(".algo-example") &&
-      !$(".algo-hint") && !$(".algo-hint-head") && !/公开/.test(txt("#algoProblem")) &&
-      /返回的下标请按从小到大/.test(txt(".algo-hint-text")) &&
-      !/2 <= nums.length/.test(txt(".algo-statement")),
-      txt(".algo-hint-text").replace(/\s+/g, " ").slice(0, 48));
-    {
-      click($("#algoDescToggle"));
-      await sleep(400);
-      const descOff = $("#algoProblem").classList.contains("desc-off");
-      click($("#algoDescToggle"));
-      await sleep(400);
-      click($("#algoCodeToggle"));
-      await sleep(200);
-      const codeCollapsed = $(".algo-workspace").classList.contains("code-collapsed");
-      click($("#algoCodeToggle"));
-      await sleep(200);
-      click($("#algoConsoleToggle"));
-      await sleep(200);
-      const consoleCollapsed = $(".algo-console").classList.contains("collapsed");
-      click($("#algoConsoleToggle"));
-      await sleep(200);
-      ok("题面整块滑出 / 代码 / 测试面板都能收起再展开",
-        descOff && codeCollapsed && consoleCollapsed &&
-        !$("#algoProblem").classList.contains("desc-off") &&
-        !$(".algo-workspace").classList.contains("code-collapsed") &&
-        !$(".algo-console").classList.contains("collapsed"),
-        [descOff, codeCollapsed, consoleCollapsed].join("/"));
-    }
-    {
-      click($("#algoGear"));
-      await sleep(200);
-      ok("代码设置和通用设置同一张卡：只有代码字号 + CLion / Trae / VS Code 三种高光",
-        !!$(".algo-code-set") && txt(".algo-code-set .set-head h3") === "代码设置" &&
-        !!$("#codeFsRange") && $$(".code-theme-opt").length === 3 &&
-        $$(".code-theme-opt b").map((b) => b.textContent.trim()).join("|") === "CLion|Trae|VS Code" &&
-        !$(".algo-code-set .set-nav"),
-        $$(".code-theme-opt b").map((b) => b.textContent.trim()).join("|"));
-      const editor = $("#algoEditor");
-      const range = $("#codeFsRange");
-      range.value = "18";
-      range.dispatchEvent(new W.Event("input", { bubbles: true }));
-      await sleep(150);
-      ok("字号滑到 18px：编辑器 --ide-fs 跟着走，存进本机",
-        editor.style.getPropertyValue("--ide-fs") === "18px" &&
-        W.localStorage.getItem("miao_code_fs") === "18",
-        editor.style.getPropertyValue("--ide-fs") + " / " + W.localStorage.getItem("miao_code_fs"));
-      const trae = $$(".code-theme-opt").find((b) => b.dataset.codeTheme === "trae");
-      click(trae);
-      await sleep(150);
-      ok("切 Trae：编辑器高光变量与本机设置一起换，CLion / VS Code 仍可选",
-        editor.style.getPropertyValue("--ide-key") === "#B38CFF" &&
-        JSON.parse(W.localStorage.getItem("miao_code_theme")) === "trae" &&
-        trae.classList.contains("on") && $$(".code-theme-opt").length === 3,
-        editor.style.getPropertyValue("--ide-key"));
-      click($$(".code-theme-opt").find((b) => b.dataset.codeTheme === "vscode"));
-      await sleep(100);
-      $("#codeSetClose").click();
-      await sleep(100);
-      ok("代码设置关掉后浮层收掉", !$(".algo-code-set"));
-    }
-    ok("运行不再带下拉：.algo-action 里只剩一个运行按钮",
-      !!$("#algoAction") && !!$("#algoAction .algo-run") &&
-      !$("#algoActionMore") && !$("#algoActionMenu") && !$("#algoSubmit"),
-      $$(".algo-action *").map((n) => n.id || n.className).join(" ｜ "));
-    ok("三处分隔线撤掉：分栏条、代码头条、题面页签、测试页签都不画线",
-      /\.algo-vsplit::before \{ content: none; \}/.test(CSS_TEXT) &&
-      /\.algo-hsplit::before \{ content: none; \}/.test(CSS_TEXT) &&
-      /\.algo-code-head \{[^}]*border-bottom: 0;/.test(CSS_TEXT) &&
-      /\.algo-desc-tabs \{[^}]*border-bottom: 0;/.test(CSS_TEXT) &&
-      /\.algo-console-tabs \{[^}]*border-bottom: 0;/.test(CSS_TEXT), "");
-    ok("选中页签不再冒充通过：CSS 不给激活页签补 ✓ 或下划线",
-      !/\.algo-ctab\.on::before/.test(CSS_TEXT) && !/\.algo-ctab\.on::after/.test(CSS_TEXT), "");
-    ok("左栏只有一个真页签「题目描述」，不做假的「题解 / 提交记录」",
-      $$(".algo-desc-tabs .algo-dtab").length === 1 && txt(".algo-dtab") === "题目描述" &&
-      !/题解|提交记录/.test(txt("#app")), txt(".algo-dtab"));
-    ok("底部两个页签「测试用例」「测试结果」，进入时「测试用例」是 on（result 未选）",
-      txt("#algoTabCases") === "测试用例" && txt("#algoTabResult") === "测试结果" &&
-      $("#algoTabCases").classList.contains("on") && !$("#algoTabResult").classList.contains("on") &&
-      $("#algoTabCases").getAttribute("aria-selected") === "true" &&
-      $("#algoTabResult").getAttribute("aria-selected") === "false");
-    {
-      const tabs = $$("#algoCasesPane .algo-case-tab");
-      const inputs = $$("#algoCasesPane .algo-case-input");
-      ok("测试用例照力扣：Case 标签 + 参数输入，不再有「公开」标签和每例一张卡",
-        tabs.map((b) => b.textContent.trim()).join("|") === "Case 1|Case 2" &&
-        inputs.length === 2 && txt("#algoCasesPane .algo-case-name") === "nums =" &&
-        inputs[0].value === "[2, 7, 11, 15]" && inputs[1].value === "9" &&
-        !$("#algoCasesPane .algo-tc") && !/公开/.test(txt("#algoCasesPane")),
-        tabs.map((b) => b.textContent.trim()).join("|") + " ｜ " + inputs.map((x) => x.value).join(" / "));
-      click(tabs[1]);
-      await sleep(150);
-      ok("点 Case 2：同一个输入区换成第二条样例，Case 2 高亮",
-        $("#algoCasesPane .algo-case-tab.on").textContent.trim() === "Case 2" &&
-        $$("#algoCasesPane .algo-case-input")[0].value === "[3, 2, 4]" &&
-        $$("#algoCasesPane .algo-case-input")[1].value === "6",
-        $$("#algoCasesPane .algo-case-input").map((x) => x.value).join(" / "));
-      click($("#algoCaseAdd"));
-      await sleep(150);
-      ok("点 + 增加自定义 Case 3，输入框为空",
-        $$("#algoCasesPane .algo-case-tab").length === 3 &&
-        $("#algoCasesPane .algo-case-tab.on").textContent.trim() === "Case 3" &&
-        $$("#algoCasesPane .algo-case-input").every((x) => x.value === ""),
-        $$("#algoCasesPane .algo-case-tab").map((b) => b.textContent.trim()).join("|"));
-      click($$("#algoCasesPane .algo-case-tab")[0]);
-      await sleep(150);
-    }
-    ok("按钮文案：只剩「运行」（标题、title、状态里都不再叫「模拟运行」）",
-      txt("#algoRun") === "运行" && !$("#algoSubmit") &&
-      !/模拟运行/.test(txt("#app")) &&
-      !$$("[title]").some((el) => /模拟运行/.test(el.getAttribute("title") || "")),
-      txt("#algoRun"));
-    ok("做题页收起页脚但保留导航条（照力扣的布局）",
-      W.document.body.classList.contains("algo-mode") && !!$("header.nav"));
-    ok("测试结果初始为空，没有「运行或提交后…」的占位说明，页签也不带 ✓ / ✗",
-      txt("#algoResult") === "" && !$("#algoTabResult").hasAttribute("data-state"),
-      JSON.stringify(txt("#algoResult")));
-
-    click($("#algoRun"));
-    await sleep(600);
-    ok("骨架直接运行：只跑两条样例，不写成绩，也不显示「未过」",
-      /执行用时/.test(txt("#algoResult")) && /Case 1/.test(txt("#algoResult")) &&
-      /Case 2/.test(txt("#algoResult")) && !/未过|不通过/.test(txt("#algoResult")) &&
-      !W.localStorage.getItem("miao_algo_results") &&
-      !/未过|不通过/.test(txt("#algoStatus")) &&
-      $("#algoTabResult").getAttribute("data-state") === "fail",
-      txt("#algoResult").replace(/\s+/g, " ").slice(0, 60));
-    ok("点「运行」自动切到「测试结果」页签：on 与 aria-selected 一起翻过去",
-      $("#algoTabResult").classList.contains("on") && !$("#algoTabCases").classList.contains("on") &&
-      $("#algoTabResult").getAttribute("aria-selected") === "true" &&
-      $("#algoTabCases").getAttribute("aria-selected") === "false" &&
-      $("#algoResultPane").classList.contains("on") && !$("#algoCasesPane").classList.contains("on"));
-    ok("运行结果照力扣：执行用时 + Case 标签 + 输入 / 输出 / 预期结果，没有未过和内存",
-      /执行用时/.test(txt("#algoResult")) && /Case 1/.test(txt("#algoResult")) &&
-      /输入/.test(txt("#algoResult")) && /输出/.test(txt("#algoResult")) &&
-      /预期结果/.test(txt("#algoResult")) && !/未过|不通过|消耗内存|贡献测试用例/.test(txt("#algoResult")),
-      txt("#algoResult").replace(/\s+/g, " ").slice(0, 90));
-
-    click($("#algoTabCases"));
-    await sleep(200);
-    ok("点「测试用例」只切 pane：结果 DOM 还留在里面（不重跑、不丢）",
-      $("#algoTabCases").classList.contains("on") && !$("#algoResultPane").classList.contains("on") &&
-      /Case 1/.test(txt("#algoResult")));
-    click($("#algoTabResult"));
-    await sleep(200);
-    ok("再点「测试结果」：结果 pane 又显示出来",
-      $("#algoTabResult").classList.contains("on") && $("#algoResultPane").classList.contains("on"));
-
-    const two = W.MIAO_ALGO.problems.filter((p) => p.id === "two-sum")[0];
-    type($("#algoTa"), two.reference, W);
+    const mark = reqLog.length;
+    W.location.hash = "#/bank/two-sum";
+    await sleep(2600);
+    ok("做题页地址 #/bank/two-sum：题面 + 编辑器 + 返回题库都在",
+      !!$(".algo-problem") && !!$("#algoEditor .monaco-editor") &&
+      /两数之和/.test(txt(".algo-title-row")) && /简单/.test(txt(".algo-title-row")) &&
+      /返回题库/.test(txt(".algo-back")) && W.location.hash === "#/bank/two-sum",
+      txt(".algo-title-row").slice(0, 30));
+    ok("做题页只拉这道题所在的那一块分片",
+      reqLog.slice(mark).filter((u) => /data\/bank\/shard-\d+\.js$/.test(u)).length === 1,
+      reqLog.slice(mark).filter((u) => /data\/bank/.test(u)).join("，"));
+    ok("C++ 默认只摆一个万能头 + 空函数，不再塞 int main / return",
+      /#include <bits\/stdc\+\+\.h>/.test(edValue(W)) &&
+      (edValue(W).match(/#include/g) || []).length === 1 &&
+      /using namespace std;/.test(edValue(W)) &&
+      !/int main/.test(edValue(W)) && !/return 0/.test(edValue(W)),
+      edValue(W).split("\n").slice(0, 3).join(" / "));
+    ok("题面底部那块是 C++ 专属：时间复杂度 + 编译器说明；挑战在题面里",
+      /时间复杂度：O\(n\)/.test(txt(".algo-complexity")) &&
+      /极简编译器/.test(txt(".algo-complexity")) &&
+      /挑战：/.test(txt(".algo-statement")),
+      txt(".algo-complexity").slice(0, 40));
+    click($("#algoLangBtn"));
     await sleep(250);
-    ok("代码块底下「草稿已存本机 + 行列」那一条 UI 已整条删掉",
-      !$("#algoPos") && !$(".algo-editor-foot") && !/草稿已存本机/.test(txt("#app")), "已删");
-    ok("代码草稿自动留在本机（按题一个键）",
-      /two_sum/.test(W.localStorage.getItem("miao_algo_draft_two-sum") || ""),
-      (W.localStorage.getItem("miao_algo_draft_two-sum") || "").slice(0, 30));
-    click($("#algoRun"));
-    await sleep(600);
-    ok("参考解运行：显示通过、执行用时和 Case 标签，不再有内存栏",
-      /通过/.test(txt("#algoResult")) && /执行用时/.test(txt("#algoResult")) &&
-      /Case 1/.test(txt("#algoResult")) && /Case 2/.test(txt("#algoResult")) &&
-      /✓/.test(txt("#algoResult")) && !/2 \/ 2|消耗内存|KB|MB/.test(txt("#algoResult")) &&
-      $("#algoTabResult").getAttribute("data-state") === "pass",
-      txt("#algoResult").replace(/\s+/g, " ").slice(0, 100));
-
-    type($("#algoTa"), "def two_sum(nums, target)\n    return", W);
-    await sleep(200);
-    click($("#algoRun"));
-    await sleep(700);
-    ok("编译不通过：测试结果只留报错，不显示通过 / 用例 / 输入输出 / 预期结果",
-      !!$("#algoResult .algo-err") && !$("#algoResult .algo-res-head") &&
-      !$("#algoResult .algo-res-tabs") && !$("#algoResult .algo-res-group") &&
-      !/通过|Case 1|输入|预期结果/.test(txt("#algoResult")) &&
-      $("#algoTabResult").getAttribute("data-state") === "fail",
-      txt("#algoResult").replace(/\s+/g, " ").slice(0, 80));
-    type($("#algoTa"), two.reference, W);
+    const langOpts = $$(".algo-lang-option").map((b) => b.textContent.trim()).join("|");
+    click($$(".algo-lang-option").find((b) => b.dataset.lang === "py3"));
+    await sleep(350);
+    ok("语言菜单四项：C++ / Python 3 / JavaScript / TypeScript，切到 Python 3 换成 Python 骨架",
+      langOpts === "C++|Python 3|JavaScript|TypeScript" &&
+      /Python 3/.test(txt(".algo-lang")) && /def two_sum/.test(edValue(W)) &&
+      !!$("#algoEditor .monaco-editor"), langOpts);
+    ok("切到别的语言：左栏最下面那块（时间复杂度 + 编译器说明）整块收掉",
+      txt("#algoComplexity") === "" && /挑战：/.test(txt(".algo-statement")),
+      JSON.stringify(txt("#algoComplexity")));
+    click($$(".algo-dtab").find((b) => b.dataset.dtab === "solution"));
     await sleep(250);
-    $("#algoTa").dispatchEvent(new W.KeyboardEvent("keydown", {
-      key: "Enter", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true
-    }));
-    await sleep(900);
-    const submitText = txt("#algoResult");
-    ok("提交跑全部用例：通过 + Case 1…Case 6 + 执行用时",
-      /通过/.test(submitText) && /执行用时/.test(submitText) &&
-      /Case 1/.test(submitText) && /Case 6/.test(submitText),
-      submitText.replace(/\s+/g, " ").slice(0, 100));
-    ok("提交通过后标题旁打「已通过」，成绩写进 miao_algo_results",
-      !$("#algoPassedTag").hidden && txt("#algoPassedTag") === "已通过" &&
-      /two-sum/.test(W.localStorage.getItem("miao_algo_results") || ""),
-      W.localStorage.getItem("miao_algo_results"));
-    ok("结果里没有排行榜 / 击败百分比 / 内存估算，只留用例和真实用时",
-      !/击败 \d|击败了|排行榜|消耗内存/.test(submitText) &&
-      /执行用时/.test(submitText), submitText.slice(0, 80));
-
+    ok("题解：两种方法 → 思路及算法 → 代码 → 复杂度分析；代码跟着当前语言（Python 3）",
+      /方法一/.test(txt("#algoDescBody")) && /方法二/.test(txt("#algoDescBody")) &&
+      /思路及算法/.test(txt("#algoDescBody")) && /复杂度分析/.test(txt("#algoDescBody")) &&
+      /时间复杂度：O\(n\)/.test(txt("#algoDescBody")) &&
+      /def two_sum/.test(txt(".algo-solution-code")) &&
+      !$(".algo-solution-lang") && !$(".algo-solution-head"),
+      txt(".algo-solution").slice(0, 50));
+    click($$(".algo-dtab").find((b) => b.dataset.dtab === "desc"));
+    await sleep(150);
+    click($("#algoLangBtn"));
+    await sleep(200);
+    click($$(".algo-lang-option").find((b) => b.dataset.lang === "cpp"));
+    await sleep(350);
+    ok("切回 C++：骨架换回万能头 + vector，题面底部那几行也回来",
+      /#include/.test(edValue(W)) && /vector<int> two_sum/.test(edValue(W)) &&
+      /时间复杂度：O\(n\)/.test(txt("#algoComplexity")),
+      edValue(W).split("\n")[0]);
+    /* 用继承来的最优参考解（题解里的方法二）提交全部 20 条用例 */
+    const twoSol = W.MIAO_BANK_SOLUTIONS && W.MIAO_BANK_SOLUTIONS["two-sum"];
+    const cppRef = twoSol && twoSol.methods[1] && twoSol.methods[1].codes.cpp;
+    setEd(cppRef || "");
+    await sleep(150);
+    click($("#algoRun"));
+    await sleep(1400);
+    ok("C++ 参考解在站内解释器跑过公开样例",
+      /通过/.test(txt(".algo-res-head")) && !/出错|失败/.test(txt(".algo-res-head")),
+      txt(".algo-res-head").slice(0, 40));
+    edOf(W).triggerKey("Enter", { ctrlKey: true, shiftKey: true });
+    await sleep(3000);
+    ok("提交跑全部 20 条用例：20/20 通过，标题旁打「已通过」",
+      /20\/20/.test(txt("#algoStatus")) && !!$("#algoPassedTag") && !$("#algoPassedTag").hidden,
+      txt("#algoStatus").slice(0, 40));
+    ok("结果区按力扣样张：执行用时 + Case 标签 + 输入 / 输出 / 预期结果",
+      !!$("#algoResult .algo-res-tabs") && $$("#algoResult .algo-res-tab").length === 20 &&
+      /输入：/.test(txt("#algoResult")) && /输出：/.test(txt("#algoResult")) &&
+      /预期结果：/.test(txt("#algoResult")) && /执行用时:/.test(txt(".algo-res-head")),
+      $$("#algoResult .algo-res-tab").length + " 个 Case");
+    ok("成绩写进本机（miao_algo_results）",
+      /"two-sum"/.test(W.localStorage.getItem("miao_algo_results") || ""),
+      (W.localStorage.getItem("miao_algo_results") || "").slice(0, 60));
+    /* 运行记录：跑完这里就该有记录，点开详情看两个数字 + 代码 */
+    click($$(".algo-dtab").find((b) => b.dataset.dtab === "submits"));
+    await sleep(400);
+    ok("运行记录：有记录，表头四列，详情有运行用时 / 消耗内存 / 代码",
+      $$(".algo-submit").length >= 2 &&
+      $$(".algo-submit-head span").map((b) => b.textContent.trim()).join("|") === "返回状态|编程语言|运行用时|消耗内存",
+      $$(".algo-submit").length + " 条");
+    click($$(".algo-submit")[0]);
+    await sleep(250);
+    ok("点一条通过记录：运行用时 / 消耗内存 + 代码，没有排行榜与分布图",
+      /运行用时：/.test(txt("#algoDescBody")) && /消耗内存：/.test(txt("#algoDescBody")) &&
+      /代码/.test(txt("#algoDescBody")) && !/分布|排行榜|击败/.test(txt("#algoDescBody")) &&
+      !!$(".algo-submit-back"),
+      txt("#algoDescBody").replace(/\s+/g, " ").slice(0, 60));
+    click($(".algo-submit-back"));
+    await sleep(150);
+    ok("← 运行记录 能退回列表", !$(".algo-submit-back"));
+    /* 骨架直接跑：只跑公开样例，写不进成绩 */
+    W.localStorage.removeItem("miao_algo_results");
+    click($$(".algo-dtab").find((b) => b.dataset.dtab === "desc"));
+    await sleep(120);
     click($("#algoReset"));
     await sleep(200);
     ok("重置先弹确认层：标题问「重置代码？」并给取消 / 重置",
       !!$(".algo-confirm") && /重置代码/.test(txt(".algo-confirm")) &&
       !!$("#algoResetNo") && !!$("#algoResetYes"),
-      txt(".algo-confirm").replace(/\s+/g, " ").slice(0, 50));
+      txt(".algo-confirm").replace(/\s+/g, " ").slice(0, 40));
     click($("#algoResetNo"));
     await sleep(200);
     ok("取消重置：代码原样保留，确认层收掉",
-      !$(".algo-confirm") && /two_sum/.test($("#algoTa").value));
+      !$(".algo-confirm") && /two_sum/.test(edValue(W)));
     click($("#algoReset"));
     await sleep(200);
     click($("#algoResetYes"));
-    await sleep(250);
-    ok("确认重置：回初始代码，且不再在左侧显示「已恢复初始代码」",
-      /pass/.test($("#algoTa").value) && !/已恢复初始代码/.test(txt("#app")));
+    await sleep(300);
+    ok("确认重置：回初始代码（空函数）", /vector<int> two_sum/.test(edValue(W)) && !/unordered_map/.test(edValue(W)),
+      edValue(W).split("\n")[2] || "");
+    click($("#algoRun"));
+    await sleep(1000);
+    ok("骨架点运行：只跑公开样例，结果逐条判错，不写「通过」",
+      /Case 1/.test(txt("#algoResult")) && /执行用时:/.test(txt(".algo-res-head")) &&
+      !/通过/.test(txt(".algo-res-head")),
+      txt(".algo-res-head").slice(0, 40));
+    /* 收藏星在题库列表里也有一份（后面 7.14 会再验） */
+    W.location.hash = "#/bank";
+    await sleep(1400);
+    ok("回题库列表：页脚回来、导航「题库」亮着",
+      !W.document.body.classList.contains("algo-mode") &&
+      $("#navBank").classList.contains("on") && !$("#navVideo").classList.contains("on"),
+      txt("#navBank"));
+  }
 
-    W.location.hash = "#/exams";
-    await sleep(900);
-    ok("回列表：第一行状态从「未过」变成绿色的「通过」",
-      $$(".algo-line")[0] && txt(".algo-line-meta .state") === "通过",
-      Array.from($$(".algo-line")[0].querySelectorAll(".algo-line-meta > span")).map((x) => x.textContent.trim()).join("|"));
-    const favBtn = $(".algo-line .algo-fav");
-    click(favBtn);
-    await sleep(80);
-    ok("收藏星：点亮、写进本机、当场弹一下",
-      favBtn.classList.contains("on") && favBtn.classList.contains("pop") &&
-      (W.localStorage.getItem("miao_algo_favs") || "").indexOf("two-sum") >= 0 &&
-      /@keyframes algoFavPop/.test(CSS_TEXT),
-      favBtn.className + " ｜ " + W.localStorage.getItem("miao_algo_favs"));
-    await sleep(450);
-    click(favBtn);
-    await sleep(80);
-    ok("取消收藏：灭掉、从本机移除，同样弹一下",
-      !favBtn.classList.contains("on") && favBtn.classList.contains("pop") &&
-      (W.localStorage.getItem("miao_algo_favs") || "").indexOf("two-sum") < 0,
-      favBtn.className + " ｜ " + W.localStorage.getItem("miao_algo_favs"));
-    ok("列表页把页脚收起的 class 去掉，页脚回来", !W.document.body.classList.contains("algo-mode"));
+  /* ---------- 7.14 题库列表：目录按需拉、搜索 / 分页、点题进分片 ---------- */
+  {
+    const mark = reqLog.length;
+    W.location.hash = "#/bank";
+    await sleep(1800);
+    const bank = W.MIAO_BANK;
+    ok("导航「题库」进 #/bank：目录在、列表一页 60 条、和考试那 13 题是两套",
+      !!bank && bank.count >= 13 && txt(".page-title") === "题库" &&
+      $$(".algo-line").length === Math.min(60, bank.count) &&
+      !!$('.nav-links a[href="#/bank"]'),
+      bank ? bank.count + " 题 ｜ " + $$(".algo-line").length + " 行" : "没有目录");
+    ok("题库列表页只拉目录，不拉任何用例分片",
+      !reqLog.slice(mark).some((u) => /data\/bank\/shard-\d+\.js$/.test(u)),
+      reqLog.slice(mark).filter((u) => /data\/bank/.test(u)).join("，") || "只拉了 index.js");
+    const firstId = $$(".algo-line")[0] ? $$(".algo-line")[0].dataset.id : "";
+    /* 搜索框：打一个「最」字回车，列表只剩标题里带「最」的题 */
+    const qEl = $("#bankSearch");
+    if (qEl) {
+      qEl.value = "最";
+      qEl.dispatchEvent(new W.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    }
+    await sleep(1000);
+    ok("题库搜索：回车后地址带 q，列表只剩匹配的题",
+      /q=/.test(W.location.hash) && $$(".algo-line").length > 0 &&
+      $$(".algo-line").every((el) => /最/.test(el.textContent)),
+      $$(".algo-line").length + " 行 ｜ " + W.location.hash);
+    W.location.hash = "#/bank";
+    await sleep(1000);
+    ok("搜完回到全部：第一行是题号最小的那题", /^1\./.test(txt(".algo-line-title")), txt(".algo-line-title"));
+    click($$(".algo-line")[0].querySelector(".algo-line-title"));
+    await sleep(2200);
+    const prob = W.MIAO_BANK_PROBLEM;
+    ok("点开题库题：分片到位、做题页照旧（题面 + 编辑器 + 返回题库）",
+      !!prob && prob.id === firstId && !!$(".algo-problem") && !!$("#algoEditor .monaco-editor") &&
+      !!$(".algo-back") && /返回题库/.test(txt(".algo-back")),
+      prob ? prob.id + " ｜ " + prob.tests.length + " 条用例" : "没打开");
+    ok("题库题的用例数是 32~1000 条（不是考试那 20 条）",
+      !!prob && prob.tests.length >= 32 && prob.tests.length <= 1000,
+      prob ? prob.tests.length + " 条" : "—");
+    ok("做题页只拉了这道题所在的分片",
+      reqLog.slice(mark).filter((u) => /data\/bank\/shard-\d+\.js$/.test(u)).length === 1,
+      reqLog.slice(mark).filter((u) => /shard-/.test(u)).join("，"));
+    click($$(".algo-dtab").find((b) => b.dataset.dtab === "solution"));
+    await sleep(300);
+    ok("题库题有题解代码块（方法 → 思路 → 代码 → 复杂度）",
+      !!$(".algo-solution-code") && /方法一/.test(txt("#algoDescBody")) && /复杂度分析/.test(txt("#algoDescBody")),
+      txt(".algo-solution-method"));
+    click($$(".algo-dtab").find((b) => b.dataset.dtab === "desc"));
+    await sleep(150);
+    /* 切到 C++，把题库里的 C++ 参考解粘进编辑器：运行 + 提交都要真过 */
+    click($("#algoLangBtn"));
+    await sleep(250);
+    const cppOpt = $$(".algo-lang-option").find((b) => b.dataset.lang === "cpp");
+    if (cppOpt) click(cppOpt);
+    await sleep(350);
+    const sol = W.MIAO_BANK_SOLUTIONS && W.MIAO_BANK_SOLUTIONS[firstId];
+    const cppCode = sol && sol.methods && sol.methods[0] && sol.methods[0].codes.cpp;
+    setEd(cppCode || "");
+    await sleep(150);
+    click($("#algoRun"));
+    await sleep(1400);
+    ok("题库 C++ 参考解在站内解释器上跑过公开样例",
+      /通过/.test(txt(".algo-res-head")) && !/出错|失败/.test(txt(".algo-res-head")),
+      txt(".algo-res-head").slice(0, 40));
+    edOf(W).triggerKey("Enter", { ctrlKey: true, shiftKey: true });
+    await sleep(3000);
+    ok("提交跑全部用例：全过，头部写出「共 N 条用例 · 通过 N 条」",
+      !!prob && new RegExp("共 " + prob.tests.length + " 条用例 · 通过 " + prob.tests.length + " 条").test(txt(".algo-res-head")),
+      txt(".algo-res-head").slice(0, 70));
+    click($$(".algo-dtab").find((b) => b.dataset.dtab === "submits"));
+    await sleep(400);
+    ok("提交通过后标题旁打「已通过」，运行记录里有一条",
+      !!$("#algoPassedTag") && !$("#algoPassedTag").hidden &&
+      /通过/.test(txt('[data-pane="submits"]')) && !!$(".algo-submit"),
+      txt("#algoPassedTag") + " ｜ " + txt('[data-pane="submits"]').slice(0, 30));
+    W.location.hash = "#/bank";
+    await sleep(1300);
+    ok("回题库：第一行状态从「未过」变「通过」", /通过/.test(txt(".algo-line-meta .state")), txt(".algo-line-meta .state"));
   }
 
   /* ---------- 8. 反向断言 ---------- */
+  W.location.hash = "#/exams";
+  await sleep(900);
+  ok("老地址 #/exams 自动送到 #/bank（考试页已下线，老书签不落 404）",
+    W.location.hash === "#/bank" && !!$(".algo-page"), W.location.hash);
   W.location.hash = "#/login";
   await sleep(900);
   ok("旧账号路由已经不存在：#/login 落到 404", /404/.test(txt("#app")), txt("#app").slice(0, 30));
-  ok("离开考试页后导航高亮自己灭掉", !$("#navExam").classList.contains("on"));
+  ok("离开题库后导航高亮自己灭掉", !$("#navBank").classList.contains("on"));
   ok("全程零次 /api 请求（真的没有后端了）", apiCalls.length === 0, apiCalls.slice(0, 3).join("，"));
   /* ---------- 按需加载的账 ---------- */
-  ok("首屏只拉壳与目录：5 份 js，一份正文都没有",
-    shellJs.length === 5 && shellJs.every((u) => /\/assets\/(js|data)\/(theme-boot|site|index|data|app)\.js$/.test(u)),
+  ok("首屏只拉壳与目录：6 份 js（含离线注册），一份正文都没有",
+    shellJs.length === 6 && shellJs.every((u) => /\/assets\/(js|data)\/(theme-boot|site|index|data|app|offline)\.js$/.test(u)),
     shellJs.join("，"));
   ok("没点开的课一个字节都不下载：BYOX 与微软正文都没被请求",
     !reqLog.some((u) => /byox/.test(u)) && !reqLog.some((u) => /\/data\/ms\//.test(u)),

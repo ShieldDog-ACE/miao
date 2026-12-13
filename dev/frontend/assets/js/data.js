@@ -72,7 +72,6 @@
       updated: t.updated || "", chaps: t.chaps,
       keywords: t.keywords || [],
       chapters: (t.chapters || []).map(function (c) { return { id: c.id, title: c.title }; }),
-      examIds: t.examIds || []
     };
   }
   var TUTS = (INDEX.tutorials || []).map(lite);
@@ -234,61 +233,9 @@
     setTimeout(step, 2500);
   }
 
-  /* ---------------- 考卷：按课拉题包，Python 那种还要拉沙箱 ---------------- */
-  var PAPERS = {};                      /* 教程 id → { cid → 卷面 } */
-  var ENGINES = SITE.engines || {};     /* 三套考场界面各自要哪几份脚本，清单在 site.js */
-
-  function engineFiles(kind) { return ENGINES[kind] || []; }
-
-  function collectPapers(id) {
-    var out = {};
-    if (id === "python") {
-      var py = root.MIAO_PY_EXAM || { exams: {} };
-      Object.keys(py.exams || {}).forEach(function (cid) { out[cid] = py.exams[cid]; });
-      (root.MIAO_PY_EXAM_PARTS || []).forEach(function (e) { if (e && e.cid) out[e.cid] = e; });
-    } else if (id === "english") {
-      var en = root.MIAO_EN_EXAM || null;
-      if (en) (en.exams || []).forEach(function (e) {
-        e.kind = "en"; e.counts = en.counts; e.weights = en.weights; e.pass = e.pass == null ? en.pass : e.pass;
-        out[e.cid] = e;
-      });
-    } else if (id === "enwords") {
-      var ew = root.MIAO_ENW_EXAM || null;
-      if (ew) (ew.papers || []).forEach(function (e) {
-        e.kind = "enword"; e.pass = e.pass == null ? ew.pass : e.pass;
-        out[e.cid] = e;
-      });
-    } else if (id === "cpp" || id === "cppm") {
-      /* C++ 两门课：考卷是静态笔试卷（kind:"paper"），主文件给 pass 兜底、分部给一场卷一份 */
-      var ce = root[id === "cpp" ? "MIAO_CPP_EXAM" : "MIAO_CPPM_EXAM"] || null;
-      if (ce) (ce.papers || []).forEach(function (e) {
-        e.kind = "paper"; e.pass = e.pass == null ? (ce.pass == null ? 60 : ce.pass) : e.pass;
-        out[e.cid] = e;
-      });
-    }
-    return out;
-  }
-  function ensureExam(id, cid) {
-    var reg = REG[id];
-    if (!reg) return Promise.reject(new Error("没有这门课：" + id));
-    /* 出卷子要的是「题包 + 池子」，不是整门课正文：字母 / 音标 / 200 词都在英语那两门的
-       骨架里（它们没拆片，boot 就是全文），代码卷与笔试卷的题面自带在 examFiles 里。
-       所以这里只拉 boot，进考场不再为「考这一课」把 132 课的正文一起拖进来。 */
-    return ensureBoot(id)
-      .then(function () { return loadAll((reg.examFiles || []).concat(engineFiles(reg.engine))); })
-      .then(function () {
-        /* 脚本顺序写反时，沙箱那几份会「加载成功但全局名不在」—— 宁可在这里说清楚 */
-        if (reg.engine === "code" && !root.MIAO_EXAM) {
-          throw new Error("Python 考场的沙箱没装配起来（site.js 里 engines.code 的顺序必须是 py-* 在 exam-grade 之前）");
-        }
-        if (reg.engine && !root.MIAO_EXAM_UI) throw new Error("考场界面（exam-ui.js）没加载上");
-        PAPERS[id] = collectPapers(id);
-        return true;
-      });
-  }
-  function paperOf(id, cid) {
-    return (PAPERS[id] || {})[cid] || null;
-  }
+  /* ---------------- 课末考场的装配已删 ----------------
+     题包数据文件与判分器仍留在仓库里，但界面、路由、加载清单全删，
+     这里不再为它们装配 MIAO_EXAM / MIAO_EXAM_UI。浏览器只有导航「考试」会用编辑器。 */
 
   /* ---------------- 视频：点导航「视频」才拉的那两份 ----------------
      数据(videos.js) 在前、界面(video-ui.js) 在后（界面脚本要读数据），串着注一次；
@@ -307,47 +254,90 @@
     });
   }
 
-  /* ---------------- 算法题库：导航「考试」点开才拉 ----------------
-     与课末考试是两套东西：这里不拉任何课程的 boot / 题包 / 正文。
-     列表页（#/exams）只需要「题面数据 + 列表界面」；做题页（#/exams/<id>）才拉
-     沙箱四份 + 编辑器 + 判分器。这样看 13 行题目不会先背 200 KB 解释器。
-     第一次进 #/exams 或 #/exams/<id> 都走这一条；拉成功以后就缓存住。 */
-  var ALGO = null, ALGO_ENGINE = false;
+  /* ---------------- 题库的界面与引擎：进 #/bank 才拉 ----------------
+     列表页需要「题库界面 + 判分结果口径」；做题页（#/bank/<id>）才拉沙箱四份 + 编辑器 + 判分器。
+     这样看题库列表不会先背 200 KB 解释器。拉成功以后就缓存住。
+     （「考试」页已下线：algo-exam-data.js / algo-solutions.js 只给 dev/tools/bank/build.js 继承用。） */
+  var ALGO_ENGINE = false;
   function ensureAlgoBank(withEngine) {
     var cfg = SITE.algoBank || {};
-    var p;
-    if (ALGO) p = Promise.resolve(ALGO);
-    else {
-      p = loadAll(cfg.data || []).then(function () {
-        if (!root.MIAO_ALGO) throw new Error("算法题库数据没挂上：assets/data/algo-exam-data.js");
-        return loadAll(cfg.ui || []);
-      }).then(function () {
-        if (!root.MIAO_ALGO_UI) throw new Error("算法题库界面没挂上：assets/js/algo-ui.js");
-        ALGO = root.MIAO_ALGO;
-        return ALGO;
-      });
-    }
+    var p = loadAll(cfg.data || []).then(function () {
+      return loadAll(cfg.ui || []);
+    }).then(function () {
+      if (!root.MIAO_ALGO_UI) throw new Error("题库界面没挂上：assets/js/algo-ui.js");
+      return root.MIAO_ALGO_UI;
+    });
     if (!withEngine) return p;
     return p.then(function () {
-      if (ALGO_ENGINE) return ALGO;
+      if (ALGO_ENGINE) return root.MIAO_ALGO_UI;
       return loadAll(cfg.engine || []).then(function () {
         if (!root.MIAO_ALGO_JUDGE || !root.MIAO_EDITOR) {
-          throw new Error("算法题库判分器没装配起来：site.js 的 algoBank 顺序必须是 py-* → code-editor → algo-judge");
+          throw new Error("题库判分器没装配起来：site.js 的 algoBank 顺序必须是 py-* → cpp-sim → ts-strip → monaco loader → code-editor → algo-judge");
         }
         ALGO_ENGINE = true;
-        return ALGO;
+        return root.MIAO_ALGO_UI;
       });
+    });
+  }
+
+  /* ---------------- 大题库（导航「题库」#/bank）----------------
+     和上面 13 题的「考试」是两套数据：
+       · 目录 assets/data/bank/index.js 只是 3000 行题目元信息（id / 标题 / 题型 / 难度 / 分片号），
+         进 #/bank 只拉这一份 + 题库界面；
+       · 做题页才按分片号拉 assets/data/bank/shard-NNN.js（一包 25 题：题面 + 用例 + 题解）。
+     这样看列表不会先把几十 MB 的用例全背下来。 */
+  var BANK = null, BANK_SHARDS = {};
+  function bankCfg() { return (SITE && SITE.bank) || {}; }
+  function pad3(n) { n = Number(n) || 0; return n < 10 ? "00" + n : (n < 100 ? "0" + n : "" + n); }
+
+  function ensureBank(withEngine) {
+    return ensureAlgoBank(withEngine).then(function () {
+      if (BANK) return BANK;
+      var cfg = bankCfg();
+      return loadAll(cfg.index || []).then(function () {
+        if (!root.MIAO_BANK) throw new Error("题库目录没挂上：assets/data/bank/index.js");
+        return loadAll(cfg.ui || []);
+      }).then(function () {
+        if (!root.MIAO_BANK_UI) throw new Error("题库界面没挂上：assets/js/bank-ui.js");
+        BANK = root.MIAO_BANK;
+        return BANK;
+      });
+    });
+  }
+
+  /* 拉一道题所在的分片，把题目对象挂到 MIAO_BANK_PROBLEM、题解挂到 MIAO_BANK_SOLUTIONS。
+     做题页（algo-ui 的 vProblem）读的就是这两个全局，和考试那 13 题走同一套做题/判分界面。 */
+  function ensureBankProblem(id) {
+    if (!BANK) return Promise.resolve(null);
+    var row = null;
+    (BANK.rows || []).forEach(function (r) { if (r[0] === id) row = r; });
+    if (!row) return Promise.resolve(null);
+    var name = "shard-" + pad3(row[4]);
+    var dir = bankCfg().dir || "assets/data/bank/";
+    var p = BANK_SHARDS[name] ? Promise.resolve(BANK_SHARDS[name]) : loadJs(dir + name + ".js").then(function () {
+      var s = root.MIAO_BANK_SHARDS && root.MIAO_BANK_SHARDS[name];
+      if (!s) throw new Error("题库分片没挂上：" + dir + name + ".js");
+      BANK_SHARDS[name] = s;
+      root.MIAO_BANK_SHARDS[name] = s;
+      return s;
+    });
+    return p.then(function (shard) {
+      var found = null;
+      (shard.problems || []).forEach(function (x) { if (x.id === id) found = x; });
+      if (!found) return null;
+      root.MIAO_BANK_PROBLEM = found;
+      root.MIAO_BANK_SOLUTIONS = shard.solutions || {};
+      return found;
     });
   }
 
   /* ---------------- 本机存储 ---------------- */
   function read(k, dft) { try { var v = localStorage.getItem(k); return v === null ? dft : JSON.parse(v); } catch (e) { return dft; } }
   function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn("[数据层] 本机存储写不进去", k, e); } }
-  var K_FAV = "miao_favs", K_RESULT = "miao_exam_results", K_PROGRESS = "miao_progress";
+  var K_FAV = "miao_favs", K_PROGRESS = "miao_progress";
   /* 本机存储键总表（新增键先进这里，别散在视图里）：
        miao_favs          [教程 id]        教程收藏
        miao_video_favs    [视频 id]        视频收藏（只有这一个动作，没有播放数那种取不到数的账）
-       miao_exam_results  {tid:{cid:…}}    课末考试成绩
        miao_algo_results  {题 id:{…}}      算法题库「已通过」记录（algo-ui.js 写）
        miao_algo_favs     [题 id]          算法题收藏（algo-ui.js 写）
        miao_algo_lang     字符串           代码语言 cpp / py3（algo-ui.js 写）
@@ -362,23 +352,6 @@
   function setFavs(a) { write(K_FAV, a); }
   function videoFavs() { return read(K_VFAV, []); }
   function setVideoFavs(a) { write(K_VFAV, a); }
-  function results(tid, cid) {
-    var all = read(K_RESULT, {});
-    if (tid === undefined) return all;
-    if (cid === undefined) return all[tid] || {};
-    return (all[tid] || {})[cid] || null;
-  }
-  function putResult(tid, cid, r) {
-    var all = read(K_RESULT, {});
-    var byT = all[tid] || (all[tid] = {});
-    byT[cid] = r;
-    write(K_RESULT, all);
-  }
-  function passedIds(tid) {
-    var byT = results(tid);
-    return Object.keys(byT).filter(function (cid) { return byT[cid] && byT[cid].passed; });
-  }
-
   /* ---------------- 路由：以前打在 /api 上的，现在在本地算 ---------------- */
   function ok(data) { return Promise.resolve(data); }
   function fail(msg) { return Promise.reject(new Error(msg)); }
@@ -456,28 +429,14 @@
       if (parts[3] === "fav") return ok({ faved: favs().indexOf(id) >= 0 });
       /* 详情页只要「目录 + 本机进度」：章号与标题首屏那份 index.js 就有，正文一块都不为此拉 */
       return ensureBoot(id).then(function () {
-        var t = findTut(id), reg = REG[id];
-        var ids = (reg && reg.examIds) || [];
-        var passed = passedIds(id), scores = {};
-        passed.forEach(function (x) { scores[x] = results(id, x).best; });
         return {
-          tutorial: t, locked: false, faved: favs().indexOf(id) >= 0, relation: null,
-          progress: (read(K_PROGRESS, {})[id] || []),
-          examIds: ids, examPassed: passed, examScores: scores
+          tutorial: findTut(id), locked: false, faved: favs().indexOf(id) >= 0, relation: null,
+          progress: (read(K_PROGRESS, {})[id] || [])
         };
       });
     }
     if (parts[1] === "my" && parts[2] === "favs") {
       return ok({ items: TUTS.filter(function (x) { return favs().indexOf(x.id) >= 0; }) });
-    }
-    if (parts[1] === "exams" && parts.length === 4) {
-      var tid = parts[2], ecid = parts[3];
-      return ensureExam(tid, ecid).then(function () {
-        var paper = paperOf(tid, ecid);
-        if (!paper) return fail("这一课没有排考试：" + tid + "/" + ecid);
-        var my = results(tid, ecid);
-        return { exam: paper, my: my ? { best: my.best, attempts: my.attempts, passed: my.passed } : null };
-      });
     }
     return fail("本地数据层不认识这个路径：" + path);
   }
@@ -489,30 +448,6 @@
       if (list.indexOf(id) < 0) list.push(id);
       setFavs(list);
       return ok({ faved: true, favs: list.length });
-    }
-    if (parts[1] === "exams" && parts.length === 5 && parts[4] === "result") {
-      var tid = parts[2], cid = parts[3];
-      return ensureExam(tid, cid).then(function () {
-        var paper = paperOf(tid, cid);
-        if (!paper) return fail("这一课没有排考试：" + tid + "/" + cid);
-        var score = Math.round(Number(body && body.score));
-        if (!isFinite(score) || score < 0 || score > 100) return fail("分数得是 0 到 100 之间的数");
-        var passLine = paper.pass == null ? 60 : paper.pass;
-        var passed = score >= passLine;
-        var prev = results(tid, cid) || { best: 0, attempts: 0, passed: false };
-        var best = Math.max(score, prev.best);
-        putResult(tid, cid, {
-          best: best, attempts: prev.attempts + 1, passed: passed || !!prev.passed,
-          last: score, at: Date.now()
-        });
-        if (passed) {   /* 考过才打完成标记 */
-          var prog = read(K_PROGRESS, {});
-          var arr = prog[tid] || (prog[tid] = []);
-          if (arr.indexOf(cid) < 0) arr.push(cid);
-          write(K_PROGRESS, prog);
-        }
-        return ok({ score: score, best: best, passed: passed, passLine: passLine, local: true });
-      });
     }
     return fail("本地数据层不认识这个写操作：" + path);
   }
@@ -531,15 +466,16 @@
     get: get, post: post, del: del,
     /* 视图层要「先拉正文再渲染」时用它：ensureChapter = 只拉这一章；
        prefetchCourse = 这一章到位了、人没别的事，空了把同门其余分片补齐；
-       ensureCourse 留作「整门课现在就全要」的兜底（详情页与考场都不用它）。 */
-    ensureBoot: ensureBoot, ensureChapter: ensureChapter, ensureCourse: ensureCourse, ensureExam: ensureExam,
+       ensureCourse 留作「整门课现在就全要」的兜底。课末考场的 ensureExam 已随界面一起删。 */
+    ensureBoot: ensureBoot, ensureChapter: ensureChapter, ensureCourse: ensureCourse,
     ensureVideos: ensureVideos, ensureAlgoBank: ensureAlgoBank,
+    ensureBank: ensureBank, ensureBankProblem: ensureBankProblem, bankShards: function () { return Object.keys(BANK_SHARDS); },
     videoFavs: videoFavs, setVideoFavs: setVideoFavs,
     prefetchCourse: prefetchCourse, stopPrefetch: stopPrefetch, bodyReady: bodyReady,
     loadedScripts: function () { return Object.keys(LOADED); },
     _local: {
-      tutorials: TUTS, index: INDEX, papers: function (id) { return PAPERS[id] || {}; },
-      full: FULL, boot: BOOT, chunk: chunkMap, favs: favs, results: results, site: SITE, reg: REG
+      tutorials: TUTS, index: INDEX,
+      full: FULL, boot: BOOT, chunk: chunkMap, favs: favs, site: SITE, reg: REG
     }
   };
 })(typeof window !== "undefined" ? window : globalThis);

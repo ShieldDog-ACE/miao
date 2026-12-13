@@ -15,7 +15,8 @@
  */
 "use strict";
 
-var VERSION = "v1";
+/* v2：编辑器换 One Dark Pro 配色 + 字号 21 + 题面可拉回（2026-12-12） */
+var VERSION = "v45";
 var SHELL_CACHE = "miao-shell-" + VERSION;
 var DOC_CACHE = "miao-doc-" + VERSION;
 var MEDIA_CACHE = "miao-media-" + VERSION;

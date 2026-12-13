@@ -6,7 +6,18 @@
 const path = require("path");
 const fs = require("fs");
 const CC = require(path.join(__dirname, "..", "frontend", "assets", "js", "cpp-compile.js"));
-const PRINT = require(path.join(__dirname, "..", "tools", "cpp-exam-print.cjs"));
+/* 出题工具 cpp-exam-print.cjs 已随课末考场删除；这里只需要读分部数据，
+   用一段最小的 vm 取回它挂上的 MIAO_CPP*_EXAM_PNN，不依赖任何出题器。 */
+const vm = require("vm");
+function loadPart(file) {
+  const ctx = { window: {}, console: { log() { }, error() { }, warn() { } } };
+  ctx.self = ctx.window; ctx.globalThis = ctx.window;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(file, "utf8"), ctx, { filename: path.basename(file), timeout: 20000 });
+  const key = Object.keys(ctx.window).find(k => /^MIAO_CPP(M)?_EXAM_P\d+$/.test(k));
+  if (!key) throw new Error(path.basename(file) + " 里没找到 MIAO_CPP*_EXAM_PNN");
+  return { papers: ctx.window[key].papers };
+}
 
 let pass = 0, fail = 0;
 function ok(cond, name, extra) { (cond ? pass++ : fail++); console.log((cond ? "PASS " : "FAIL ") + name + (extra ? "  → " + extra : "")); }
@@ -54,7 +65,7 @@ const DATA = path.join(__dirname, "..", "frontend", "assets", "data");
 const drafted = new Set(fs.readdirSync(path.join(__dirname, "..", "tools", "cpp", "ide")).map(f => f.replace(/\.json$/, "")));
 let refs = 0, refBad = 0, badList = [], machine = 0, machineBad = 0;
 ["cpp-exam", "cppm-exam"].forEach(d => fs.readdirSync(path.join(DATA, d)).filter(f => /^p\d+/.test(f)).forEach(f => {
-  PRINT.loadPart(path.join(DATA, d, f)).papers.forEach(p => {
+  loadPart(path.join(DATA, d, f)).papers.forEach(p => {
     if (p.mode !== "ide") return;
     const src = String((p.selftest || {}).refs || [""][0]);
     const st = String(p.starter || "");

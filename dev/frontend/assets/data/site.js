@@ -306,28 +306,29 @@ window.MIAO_SITE = {
 
   ],
 
-  /* 考场界面脚本：按 engine 分四套，进考场才拉。
-     顺序有讲究 —— exam-grade.js / exam-ui.js 在浏览器里直接用沙箱挂在 window 上的全局名，
-     所以沙箱四份必须排在它们前面（写反了会当场 ReferenceError: require is not defined）。
-     paper = 笔试与单编辑器那一屏：判分本体在 exam-paper.js，卡片界面在 exam-paper-ui.js，
-     cpp-compile.js 与 cpp-sim.js 是 C++ 考场那两颗按钮（编译＝形状检查，运行＝站内子集机器）。 */
-  engines: {
-    code: ["assets/js/py-engine.js", "assets/js/py-runtime.js", "assets/js/py-builtin.js",
-      "assets/js/py-stdlib.js", "assets/js/exam-grade.js", "assets/js/code-editor.js", "assets/js/exam-ui.js"],
-    en: ["assets/js/exam-ui.js", "assets/js/exam-en.js"],
-    enword: ["assets/js/exam-ui.js", "assets/js/exam-en.js"],
-    paper: ["assets/js/code-editor.js", "assets/js/exam-ui.js", "assets/js/exam-paper.js",
-      "assets/js/cpp-compile.js", "assets/js/cpp-sim.js", "assets/js/exam-paper-ui.js"]
+  /* 课末考场的界面与加载清单已整体删除：教程页只挂「完成！」，考试只剩导航「考试」这一处。
+     exam-grade / exam-paper / cpp-compile / cpp-sim 与考卷数据文件仍留在仓库里（暂作死代码），
+     但不再进任何按需加载清单，浏览器不会为它们发一个字节。 */
+
+  /* 题库（#/bank 列表、#/bank/<id> 做题）是站内唯一有编辑器的地方（「考试」页已下线）。
+     首屏一个字节都不拉；做题页才拉 engine（沙箱 + 编辑器 + 判分器）。
+     engine 里 py-* 四份必须在 algo-judge.js 前面；loader.js → code-editor.js → algo-judge.js。
+     注意：algo-exam-data.js / algo-solutions.js 不再进这份清单 —— 它们只给构建器继承用。 */
+    algoBank: {
+      engine: ["assets/js/py-engine.js", "assets/js/py-runtime.js", "assets/js/py-builtin.js",
+        "assets/js/py-stdlib.js", "assets/js/cpp-sim.js", "assets/js/ts-strip.js",
+        "assets/vendor/monaco/vs/loader.js",
+        "assets/js/code-editor.js", "assets/js/algo-judge.js"],
+    data: ["assets/data/cpp-sim-speed.js"],
+    ui: ["assets/js/algo-ui.js"]
   },
 
-  /* 导航「考试」的算法题库：与课末考试分开的一套题（#/exams 列表、#/exams/<id> 做题）。
-     首屏一个字节都不拉；列表页先拉 data → ui，做题页才再拉 engine（沙箱 + 编辑器 + 判分器）。
-     engine 里 py-* 四份必须在 algo-judge.js 前面，code-editor.js 也在 algo-judge.js 前面。 */
-  algoBank: {
-    engine: ["assets/js/py-engine.js", "assets/js/py-runtime.js", "assets/js/py-builtin.js",
-      "assets/js/py-stdlib.js", "assets/js/code-editor.js", "assets/js/algo-judge.js"],
-    data: ["assets/data/algo-exam-data.js"],
-    ui: ["assets/js/algo-ui.js"]
+  /* 大题库（导航「题库」#/bank）：先只拉目录 + 界面；做题页才拉所属分片，
+     分片里的题目与题解由 dev/tools/bank/build.js 生成（本机 g++ / python3 交叉验证过）。 */
+  bank: {
+    index: ["assets/data/bank/index.js"],
+    ui: ["assets/js/bank-ui.js"],
+    dir: "assets/data/bank/"
   },
 
   /* 视频：首屏一份都不拉，点导航「视频」才拉这两份 —— 数据在前、界面在后（界面脚本要读数据）。

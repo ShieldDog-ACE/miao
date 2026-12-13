@@ -191,11 +191,8 @@
       courseFiles(out, seen, all[i], "");
     }
 
-    /* 3）考场界面、算法题库、视频界面（脚本本身很小，先收，后面页面点开要用的就是它们） */
-    var engines = site.engines || {};
-    Object.keys(engines).forEach(function (k) {
-      (engines[k] || []).forEach(function (p) { pushFile(out, seen, p); });
-    });
+    /* 3）算法题库、视频界面（脚本本身很小，先收，后面页面点开要用的就是它们）。
+          课末考场的界面与加载清单已整体删除，不再预热。 */
     var bank = site.algoBank || {};
     ["data", "ui", "engine"].forEach(function (k) {
       (bank[k] || []).forEach(function (p) { pushFile(out, seen, p); });
@@ -203,6 +200,11 @@
     var videos = site.videos || {};
     ["data", "ui"].forEach(function (k) {
       (videos[k] || []).forEach(function (p) { pushFile(out, seen, p); });
+    });
+    /* 大题库：只预热目录与界面（3000 行的目录 ~几百 KB）；120 个用例分片是点开哪题才拉，不在这里 */
+    var bigBank = site.bank || {};
+    ["index", "ui"].forEach(function (k) {
+      (bigBank[k] || []).forEach(function (p) { pushFile(out, seen, p); });
     });
 
     /* 4）最后：音频与视频的大文件，最后进场 */

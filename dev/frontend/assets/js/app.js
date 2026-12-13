@@ -11,8 +11,7 @@
   var DATA = window.MIAO_DATA || { categories: {}, tutorials: [] };
   var TUTS = DATA.tutorials || [];
   var API = window.MIAO_API;
-  function examUi() { return window.MIAO_EXAM_UI || null; }   /* 考场界面脚本是进考场才注入的，每次现取 */
-  function algoUi() { return window.MIAO_ALGO_UI || null; }   /* 算法题库界面（#/exams）同样按需注入 */
+  function algoUi() { return window.MIAO_ALGO_UI || null; }   /* 题库做题界面（#/bank）按需注入 */
   function algoEngine() { return !!(window.MIAO_ALGO_JUDGE && window.MIAO_EDITOR); }  /* 做题页才要沙箱与编辑器 */
   function videoUi() { return window.MIAO_VIDEO_UI || null; }  /* 视频界面脚本（video-ui.js）点「视频」才注入，同样每次现取 */
 
@@ -45,7 +44,7 @@
         return TUTS;
       });
     },
-    /* 详情：目录 + 哪些章节排了考 + 本机考过哪些 */
+    /* 详情：目录 + 本机进度（课末考试已下线，不再合并历史考过的章节） */
     ensureTutorial: function (id) {
       return API.get("/api/tutorials/" + encodeURIComponent(id)).then(function (d) {
         var t = d.tutorial, i = -1;
@@ -53,15 +52,6 @@
         t.locked = false;
         t.faved = !!d.faved;
         t.progress = d.progress || [];
-        t.examIds = d.examIds || [];
-        t.examPassed = d.examPassed || [];
-        t.examResults = d.examScores || {};
-        /* 考过的章节直接落到完成标记里：有考试的课，「考过」才是「学完」 */
-        if (t.examPassed.length) {
-          var arr = state.progress[t.id] || (state.progress[t.id] = []);
-          t.examPassed.forEach(function (cid) { if (arr.indexOf(cid) < 0) arr.push(cid); });
-          save();
-        }
         if (i >= 0) TUTS[i] = Object.assign({}, TUTS[i], t); else TUTS.push(t);
         BE.detail = t;
         return t;
@@ -112,14 +102,39 @@
     }
   };
 
-  /* 字号默认 18，后续用滑杆自己调：14–28，数字直接显示，不再起「紧凑 / 特大」这种名字。
+  /* 字号不再用滑杆，改成方框里直接写数字（默认 12）：8–48 都能写，
+     超出去就夹回来，写坏了（空 / 字母）也退回默认值，界面不会因此变成 0 号字。
      这三个常量与 normFs 必须先于 state 初始化，否则 state.fs 会算出 NaN。 */
-  var FS_MIN = 14, FS_MAX = 28, FS_DEFAULT = 18;
+  var FS_MIN = 8, FS_MAX = 48, FS_DEFAULT = 12;
   function normFs(v) {
     var n = Number(v);
     if (!isFinite(n)) n = FS_DEFAULT;
     return Math.min(FS_MAX, Math.max(FS_MIN, Math.round(n)));
   }
+
+  /* 语言：只切「界面框架」的文案（导航、齿轮、设置面板、页脚、首页列表），
+     教程正文与课程标题是作者写的中文原文，不做机器翻译。
+     每一项的名字用它自己的语言写（English 就写 English），切到哪一档都看得出是哪国话。 */
+  var LANGS = [
+    { k: "zh", nm: "中文", tag: "zh-CN" },
+    { k: "en", nm: "English", tag: "en" },
+    { k: "ko", nm: "한국어", tag: "ko" },
+    { k: "ja", nm: "日本語", tag: "ja" }
+  ];
+  var LANG_OK = { zh: 1, en: 1, ko: 1, ja: 1 };
+  var LANG_TAG = { zh: "zh-CN", en: "en", ko: "ko", ja: "ja" };
+
+  /* 字体：字体名按语言给（中文写「宋体」、英文写 Serif），选中值只认下面这六个键，
+     CSS 里 html[data-font="..."] 各自覆盖 --font；system 就是当下这套默认字栈。 */
+  var FONTS = [
+    { k: "system", nm: ["系统默认", "System", "시스템", "システム"] },
+    { k: "sans", nm: ["黑体", "Sans", "고딕", "ゴシック"] },
+    { k: "serif", nm: ["宋体", "Serif", "명조", "明朝"] },
+    { k: "kai", nm: ["楷体", "Kai", "해서", "楷書"] },
+    { k: "round", nm: ["圆体", "Rounded", "라운드", "丸ゴシック"] },
+    { k: "mono", nm: ["等宽", "Mono", "고정폭", "等幅"] }
+  ];
+  var FONT_OK = { system: 1, sans: 1, serif: 1, kai: 1, round: 1, mono: 1 };
 
   /* 只剩阅读体验与本机学习数据：换设备或清缓存会丢，这是不要后端的代价 */
   var state = {
@@ -127,19 +142,137 @@
     style: store.get("style", "miao"),           // miao（原版）| mac（苹果风）
     progress: store.get("progress", {}),         // {tid: [cid]} 学完哪些课
     favs: store.get("favs", []),                 // [tid] 本机收藏（与 data.js 同一个键）
-    fs: normFs(store.get("fs", FS_DEFAULT))      // 整站字号（导航、卡片、正文一起缩放）
+    fs: normFs(store.get("fs", FS_DEFAULT)),     // 整站字号（导航、卡片、正文一起缩放）
+    lang: LANG_OK[store.get("lang", "zh")] ? store.get("lang", "zh") : "zh",   // 界面文案语言
+    font: FONT_OK[store.get("font", "system")] ? store.get("font", "system") : "system"   // 正文字体
   };
 
-  /* 换主题 / 风格 / 字号只写这三个键：不要把内存里的 progress / favs 顺手重写一遍，
+  /* 换主题 / 风格 / 字号 / 语言 / 字体只写这几个键：不要把内存里的 progress / favs 顺手重写一遍，
      否则另一个标签页（或直接改 localStorage 的脚本）刚写进去的进度会被旧内存覆盖。 */
   function saveTheme() {
     store.set("theme", state.theme);
     store.set("style", state.style);
     store.set("fs", state.fs);
+    store.set("lang", state.lang);
+    store.set("font", state.font);
   }
   function save() {
     saveTheme();
     store.set("progress", state.progress); store.set("favs", state.favs);
+  }
+
+  /* ---------------- 界面文案字典（四套语言） ----------------
+     一行一个键，数组按 [中文, English, 한국어, 日本語] 排，下标就是 state.lang 的档位。
+     只收「界面框架」的句子：导航、齿轮、设置面板、页脚、首页列表与卡片元信息。
+     教程正文、课程标题、分类名一律不进这里 —— 那些是内容，不是界面文案，
+     真要翻需要另做内容工程，不能靠一张字典假装全站已经会四国语言。 */
+  var LANG_IX = { zh: 0, en: 1, ko: 2, ja: 3 };
+  var STR = {
+    "nav.home": ["首页", "Home", "홈", "ホーム"],
+    "nav.video": ["视频", "Videos", "영상", "動画"],
+    "nav.exam": ["考试", "Exams", "시험", "試験"],
+    "nav.bank": ["题库", "Bank", "문제은행", "問題集"],
+    "nav.slides": ["幻灯片", "Slides", "슬라이드", "スライド"],
+    "nav.life": ["终生学习", "Lifelong", "평생 학습", "生涯学習"],
+    "nav.search": ["搜索教程 / 章节标题 / 作者，回车搜索", "Search tutorials, chapters, authors — Enter",
+      "튜토리얼 · 챕터 · 작성자 검색, Enter", "チュートリアル・章・著者を検索（Enter）"],
+    "soon.msg": ["功能筹备中，上线后会第一时间放到这里喵~", "Coming soon — it will land right here.",
+      "준비 중입니다. 곧 이 자리에 올라갑니다.", "準備中です。公開時にここへ追加します。"],
+    "foot.copy": ["© 2026 喵站 Miao · 开源教程站，内容永久免费", "© 2026 Miao · Open-source tutorials, free forever",
+      "© 2026 Miao · 오픈소스 튜토리얼, 영구 무료", "© 2026 Miao · オープンソース教材・永久無料"],
+    "foot.join": ["加入我们", "Join us", "함께하기", "参加する"],
+    "foot.sponsor": ["赞助", "Sponsor", "후원", "スポンサー"],
+
+    "set.general": ["通用设置", "Settings", "일반 설정", "一般設定"],
+    "set.close": ["关闭", "Close", "닫기", "閉じる"],
+    "set.theme": ["外观主题", "Appearance", "화면 테마", "外観テーマ"],
+    "set.light": ["浅色", "Light", "라이트", "ライト"],
+    "set.dark": ["深色", "Dark", "다크", "ダーク"],
+    "set.auto": ["跟随", "Auto", "자동", "自動"],
+    "set.fs": ["整体字号", "Site font size", "전체 글자 크기", "全体の文字サイズ"],
+    "set.lang": ["语言", "Language", "언어", "言語"],
+    "set.font": ["字体", "Typeface", "글꼴", "フォント"],
+    "set.style": ["页面风格", "Page style", "페이지 스타일", "ページスタイル"],
+    "set.note": ["收藏、学习进度与考试成绩只存在这台设备的浏览器里",
+      "Bookmarks and progress stay in this browser only",
+      "즐겨찾기와 학습 진도는 이 브라우저에만 저장됩니다",
+      "お気に入りと学習進捗はこのブラウザにのみ保存されます"],
+    "skin.perf": ["性能", "Performance", "성능", "パフォーマンス"],
+    "skin.perf.d": ["低消耗", "Light", "가벼움", "軽量"],
+    "skin.miao": ["朴素", "Plain", "기본", "シンプル"],
+    "skin.miao.d": ["中消耗", "Medium", "보통", "標準"],
+    "skin.mac": ["精致", "Refined", "정교함", "上質"],
+    "skin.mac.d": ["高消耗", "Heavy", "무거움", "高負荷"],
+    "skin.soon": ["即将上线", "Coming soon", "곧 출시", "近日公開"],
+    "skin.soon.msg": ["性能模式还在做，先占个位喵~", "Performance mode is still in the works.",
+      "성능 모드는 준비 중입니다.", "パフォーマンスモードは準備中です。"],
+
+    "sec.appearance": ["外观主题", "Appearance", "화면 테마", "外観テーマ"],
+    "sec.notice": ["公告", "Notice", "공지", "お知らせ"],
+    "sec.sponsor": ["赞助", "Sponsor", "후원", "スポンサー"],
+    "sec.github": ["开源仓库", "Repository", "저장소", "リポジトリ"],
+    "sec.join": ["加入我们", "Join us", "함께하기", "参加する"],
+    "sec.record": ["学习记录", "Learning", "학습 기록", "学習記録"],
+    "sec.advice": ["建议", "Contact", "문의", "お問い合わせ"],
+
+    "notice.empty": ["暂无公告。", "No announcements yet.", "공지가 없습니다.", "お知らせはありません。"],
+    "sponsor.p": ["所有内容永久免费、不用注册。觉得帮上你了，扫码请我喝杯奶茶喵～",
+      "Everything is free and needs no sign-up. If it helped, scan the code and buy me a milk tea~",
+      "모든 콘텐츠는 영구 무료이며 가입도 필요 없습니다. 도움이 되었다면 QR을 찍어 밀크티 한 잔 부탁드려요~",
+      "すべて無料・登録不要です。役に立ったら QR を読み取ってミルクティーをごちそうしてください〜"],
+    "github.p": ["站点源码与全部教程都在这一个仓库里。", "The site and every tutorial live in one repository.",
+      "사이트 소스와 모든 튜토리얼이 이 저장소에 있습니다.", "サイトのソースと全チュートリアルはこのリポジトリにあります。"],
+    "github.none": ["仓库地址还没登记，改 site.js 里的 github.url。",
+      "Repo URL is not registered yet — set github.url in site.js.",
+      "저장소 주소가 아직 없습니다. site.js의 github.url을 고치세요.",
+      "リポジトリ URL が未登録です。site.js の github.url を設定してください。"],
+    "github.star": ["给个星标", "Star it", "별 주기", "スターを付ける"],
+    "join.p": ["想投稿教程、纠错或者当老师，写信给我。", "Want to contribute, fix a typo, or teach? Write to me.",
+      "튜토리얼 기고·오탈자 제보·강의 참여는 메일로 보내 주세요.", "寄稿・誤りの指摘・講師参加はメールでご連絡ください。"],
+    "mail.send": ["发邮件", "Send email", "메일 보내기", "メールを送る"],
+    "rec.sum": ["学过 <b>{c}</b> 章（{t} 门课），收藏 <b>{f}</b> 门教程，收藏 <b>{v}</b> 条视频。",
+      "Learned <b>{c}</b> chapters in {t} courses · <b>{f}</b> tutorials and <b>{v}</b> videos bookmarked.",
+      "<b>{c}</b>개 장 학습({t}개 강좌) · 튜토리얼 <b>{f}</b>개, 영상 <b>{v}</b>개 즐겨찾기.",
+      "<b>{c}</b> 章学習（{t} コース）・チュートリアル <b>{f}</b> 件、動画 <b>{v}</b> 件をお気に入り。"],
+    "rec.row": ["{n} / {all} 章", "{n} / {all} chapters", "{n} / {all}장", "全 {n} / {all} 章"],
+    "rec.row2": ["{n} 章", "{n} chapters", "{n}장", "全 {n} 章"],
+    "rec.empty": ["还没有学过任何一课。点开任意一章读完，这里就会记上。",
+      "Nothing learned yet. Finish any chapter and it shows up here.",
+      "아직 학습한 장이 없습니다. 아무 장이나 끝까지 읽으면 여기에 기록됩니다.",
+      "まだ学習記録がありません。章を最後まで読むとここに記録されます。"],
+    "rec.export": ["导出进度", "Export", "내보내기", "エクスポート"],
+    "rec.import": ["导入进度", "Import", "가져오기", "インポート"],
+    "advice.p": ["投稿请通过电子邮箱联系我们", "For submissions, email us",
+      "기고는 이메일로 연락 주세요", "寄稿はメールでご連絡ください"],
+
+    "toast.theme": ["主题", "Theme", "테마", "テーマ"],
+    "toast.style": ["页面风格", "Page style", "페이지 스타일", "ページスタイル"],
+    "toast.lang": ["语言", "Language", "언어", "言語"],
+    "toast.font": ["字体", "Typeface", "글꼴", "フォント"],
+    "toast.fs": ["字号", "Font size", "글자 크기", "文字サイズ"],
+
+    "home.title": ["首页", "Home", "홈", "ホーム"],
+    "list.all": ["全部", "All", "전체", "すべて"],
+    "list.collapse": ["收起分类", "Collapse", "접기", "カテゴリを閉じる"],
+    "list.expand": ["展开分类", "Expand", "펼치기", "カテゴリを開く"],
+    "list.empty": ["该分类下暂无教程", "No tutorials here yet",
+      "이 카테고리에 튜토리얼이 없습니다", "このカテゴリに教材はまだありません"],
+    "meta.chaps": ["共 {n} 章", "{n} chapters", "{n}개 장", "全 {n} 章"],
+    "meta.learned": ["本机已学 {n}/{m} 章", "{n}/{m} chapters learned",
+      "이 기기에서 {n}/{m}장 학습", "この端末で {n}/{m} 章学習"],
+    "meta.learned1": ["本机已学 {n} 章", "{n} chapters learned", "이 기기에서 {n}장 학습", "この端末で {n} 章学習"],
+    "meta.none": ["还没开始", "Not started", "시작 전", "未着手"],
+    "meta.nodiff": ["未标难度", "Unrated", "난이도 미표기", "難易度未設定"]
+  };
+  function T(k, vars) {
+    var row = STR[k];
+    if (!row) return k;
+    var s = row[LANG_IX[state.lang]];
+    if (s === undefined || s === null || s === "") s = row[0];
+    if (vars) s = s.replace(/\{(\w+)\}/g, function (m, w) {
+      return vars[w] === undefined || vars[w] === null ? m : vars[w];
+    });
+    return s;
   }
 
   /* ---------------- 工具 ---------------- */
@@ -220,9 +353,9 @@
   /* 卡片上那句「人在学」换成真在本机发生的事：学了几章 / 收藏没收藏 */
   function localNote(t) {
     var n = (state.progress[t.id] || []).length;
-    if (!n) return "还没开始";
+    if (!n) return T("meta.none");
     var all = (t.chapters || []).length || t.chaps || 0;
-    return all ? "本机已学 " + n + "/" + all + " 章" : "本机已学 " + n + " 章";
+    return all ? T("meta.learned", { n: n, m: all }) : T("meta.learned1", { n: n });
   }
 
   /* 账号体系（登录 / 注册 / 用户资料 / 关注与好友 / 创作中心）已随后端整体删除，此处不留占位 */
@@ -233,7 +366,7 @@
      也不会省略：实测要塞 261~350px，格子只有 221px，flex 就把文字压成上下两三行。
      现在一行摆平、从左到右：难度徽章与「共 N 章」永远不缩，作者先缩、进度次之，缩不下的
      出省略号。 */
-  function diffBadge(t) { return '<span class="diff">' + esc(t.diff || "未标难度") + "</span>"; }
+  function diffBadge(t) { return '<span class="diff">' + esc(t.diff || T("meta.nodiff")) + "</span>"; }
   function metaSep() { return '<span class="m-sep">·</span>'; }
   /* opts.author=false 的场合（首页卡片）不摆作者：格子最窄只有 221px，而
      「Microsoft 原文 · 喵站译」独占 213px —— 省略到底就剩「Mi…」，摆一个读不出
@@ -241,7 +374,8 @@
   function tutMeta(t, opts) {
     opts = opts || {};
     var n = (t.chapters || []).length || t.chaps || 0;
-    var bits = ['<span class="m-item m-fix">共 ' + n + " 章</span>", '<span class="m-item">' + esc(localNote(t)) + "</span>"];
+    var bits = ['<span class="m-item m-fix">' + T("meta.chaps", { n: n }) + "</span>",
+      '<span class="m-item">' + esc(localNote(t)) + "</span>"];
     if (opts.author) bits.push('<span class="m-item" title="' + esc(t.author) + '">' + esc(t.author) + "</span>");
     if (opts.tail) bits.push(opts.tail);
     return '<div class="t-meta">' + diffBadge(t) + bits.join(metaSep()) + "</div>";
@@ -283,8 +417,13 @@
       t = (mq && mq.matches) ? "dark" : "light";
     }
     var st = STYLE_OK[state.style] ? state.style : "miao";
+    var lg = LANG_OK[state.lang] ? state.lang : "zh";
+    var ft = FONT_OK[state.font] ? state.font : "system";
     document.documentElement.setAttribute("data-theme", t);
     document.documentElement.setAttribute("data-style", st);
+    /* 语言与字体走属性，样式表里 html[data-font="…"] 各自覆盖 --font —— 不在 JS 里拼字栈 */
+    document.documentElement.setAttribute("data-lang", lg);
+    document.documentElement.setAttribute("data-font", ft);
     document.documentElement.style.setProperty("--fs-base", state.fs + "px");
     $all("#segInMenu button").forEach(function (b) { b.classList.toggle("on", b.dataset.t === state.theme); });
     $all(".skin-opt").forEach(function (b) {
@@ -292,18 +431,56 @@
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    ["gearFsRange", "setFsRange"].forEach(function (id) {
-      var r = document.getElementById(id);
-      if (r) r.value = state.fs;
-    });
-    ["gearFsNow", "setFsNow"].forEach(function (id) {
+    /* 字号方框：正在打字的那一格不回写，否则想打「12」时刚敲下「1」就被夹成 8 */
+    ["gearFsNum", "setFsNum"].forEach(function (id) {
       var n = document.getElementById(id);
-      if (n) n.textContent = state.fs + "px";
+      if (n && n !== document.activeElement) n.value = state.fs;
     });
   }
   function setTheme(t) { state.theme = t; saveTheme(); applyTheme(); }
   function setStyle(s) { state.style = STYLE_OK[s] ? s : "miao"; saveTheme(); applyTheme(); }
   function setFs(px) { state.fs = normFs(px); saveTheme(); applyTheme(); }
+  function setFont(f) { state.font = FONT_OK[f] ? f : "system"; saveTheme(); applyTheme(); }
+
+  /* 静态骨架：index.html 里带 data-i18n 的那几处（导航四颗、页脚三处）与 html lang 属性。
+     视图里的文案不在这里 —— 那些跟着各自的重画走。 */
+  function applyLang() {
+    var lg = LANG_OK[state.lang] ? state.lang : "zh";
+    document.documentElement.setAttribute("lang", LANG_TAG[lg]);
+    $all("[data-i18n]").forEach(function (el) { el.textContent = T(el.getAttribute("data-i18n")); });
+    var ns = $("#navSearch");
+    if (ns) ns.setAttribute("placeholder", T("nav.search"));
+  }
+
+  /* 换语言：属性、静态文案、齿轮菜单、打开着的设置面板、首页列表一起换 —— 不整页刷新，
+     滚动位置与菜单开关状态都不用重来；正文是作者写的中文原文，不动。 */
+  function setLang(l) {
+    state.lang = LANG_OK[l] ? l : "zh";
+    saveTheme();
+    applyTheme();
+    applyLang();
+    renderNavRight(); bindDrops(); bindNavSoon();
+    var r = parseHash();
+    if ((r.seg.length === 0 || r.seg[0] === "category") && $("#tutList")) vCategory(r.params);
+  }
+
+  /* 字号方框：写的时候在范围内就立刻生效；失焦或回车时把格子里的字规范化；
+     右边那对自绘箭头按一下 ±1（原生转轮在各家浏览器里颜色跟不住主题，已经藏掉）。 */
+  function bindFsNum(inp) {
+    if (!inp) return;
+    inp.oninput = function () {
+      var v = parseInt(inp.value, 10);
+      if (isFinite(v) && v >= FS_MIN && v <= FS_MAX) setFs(v);
+    };
+    inp.onchange = function () { inp.value = state.fs; };
+    inp.onblur = function () { setFs(inp.value); inp.value = state.fs; };
+    inp.onkeydown = function (e) { if (e.key === "Enter") inp.blur(); };
+    /* 齿轮菜单靠 document 的 click 关掉：输入框上按一下别把菜单一起关了 */
+    inp.onclick = function (e) { e.stopPropagation(); };
+    inp.onmousedown = function (e) { e.stopPropagation(); };
+    /* 没有箭头了：只有「填数字」这一条路走 */
+
+  }
   if (mq && mq.addEventListener) mq.addEventListener("change", function () {
     if (state.theme === "auto") applyTheme();
   });
@@ -314,14 +491,14 @@
 
 
   /* 导航栏里「首页」右边那四个入口（视频 / 考试 / 幻灯片 / 终生学习）的点击：
-     视频与考试已经建了真页面（#/video、#/exams），这里只管剩下两个占位入口 ——
-     点了给一句到位的提示，不留死链，也不假装有内容。
+     视频与题库已经是真页面（#/video、#/bank），这里只管剩下三个占位入口
+     （考试 / 幻灯片 / 终生学习）—— 点了给一句到位的提示，不留死链，也不假装有内容。
      以后内容页做好，把它们在 index.html 里换成真路由即可，样式不用动。 */
   function bindNavSoon() {
     $all(".nav-links .nav-soon").forEach(function (a) {
       a.onclick = function (e) {
         e.preventDefault();
-        toast(a.dataset.soon + "：功能筹备中，上线后会第一时间放到这里喵~");
+        toast(T(a.getAttribute("data-i18n") || "nav.slides") + "：" + T("soon.msg"));
       };
     });
   }
@@ -329,22 +506,22 @@
   function renderNavRight() {
     $("#navRight").innerHTML =
       '<div class="drop-wrap">' +
-      '<button class="icon-btn" id="gearBtn" title="设置" aria-label="设置">' + GEAR_SVG + "</button>" +
+      '<button class="icon-btn" id="gearBtn" title="' + T("set.general") + '" aria-label="' + T("set.general") + '">' + GEAR_SVG + "</button>" +
       '<div class="dropdown hidden" id="gearMenu">' +
       /* 这一项原来是「公告」，现在换成「通用设置」：外观主题、公告、赞助、开源仓库、加入我们、
          学习记录、建议七栏都在那个面板里。齿轮这一排只留「浅 / 深 / 跟随」与字号两个快捷开关。 */
-      '<button class="dd-item" id="settingsItem" type="button">通用设置</button>' +
+      '<button class="dd-item" id="settingsItem" type="button">' + T("set.general") + "</button>" +
       '<div class="dd-sep"></div>' +
-      '<div class="dd-title">外观主题</div>' +
+      '<div class="dd-title">' + T("set.theme") + "</div>" +
       '<div class="seg" id="segInMenu">' +
-      '<button data-t="light" title="浅色">浅色</button>' +
-      '<button data-t="dark" title="深色">深色</button>' +
-      '<button data-t="auto" title="按系统的明暗偏好走，只会是浅色或深色">跟随</button>' +
+      '<button data-t="light" title="' + T("set.light") + '">' + T("set.light") + "</button>" +
+      '<button data-t="dark" title="' + T("set.dark") + '">' + T("set.dark") + "</button>" +
+      '<button data-t="auto" title="' + T("set.auto") + '">' + T("set.auto") + "</button>" +
       "</div>" +
-      '<div class="dd-title">整体字号</div>' +
-      '<div class="fs-row"><input class="fs-range" id="gearFsRange" type="range" min="' + FS_MIN + '" max="' + FS_MAX + '" step="1" value="' + state.fs + '" aria-label="整体字号"><b id="gearFsNow">' + state.fs + "px</b></div>" +
+      '<div class="dd-title">' + T("set.fs") + "</div>" +
+      '<div class="fs-row">' + fsBox("gearFsNum") + '<span class="fs-unit">px</span></div>' +
       '<div class="dd-sep"></div>' +
-      '<div class="dd-title muted">收藏、学习进度与考试成绩只存在这台设备的浏览器里</div>' +
+      '<div class="dd-title muted" id="gearNote">' + T("set.note") + "</div>" +
       "</div></div>";
     bindDrops();
     applyTheme();
@@ -354,15 +531,9 @@
     var gm = $("#gearMenu"), gb = $("#gearBtn");
     if (gb) gb.onclick = function (e) { e.stopPropagation(); gm.classList.toggle("hidden"); };
     $all("#segInMenu button").forEach(function (b) {
-      b.onclick = function () { setTheme(b.dataset.t); toast("主题：" + b.textContent); };
+      b.onclick = function () { setTheme(b.dataset.t); toast(T("toast.theme") + "：" + b.textContent); };
     });
-    var fr = $("#gearFsRange");
-    if (fr) {
-      fr.oninput = function () { setFs(fr.value); };
-      /* 齿轮菜单靠 document 的 click 关掉；滑杆一按就冒泡会把菜单关了，拖不动。 */
-      fr.onclick = function (e) { e.stopPropagation(); };
-      fr.onmousedown = function (e) { e.stopPropagation(); };
-    }
+    bindFsNum($("#gearFsNum"));
     var si = $("#settingsItem");
     if (si) si.onclick = function (e) {
       e.stopPropagation();
@@ -377,15 +548,15 @@
      「赞助」与「加入我们」原来挂在页脚，「公告」原来是齿轮里单独一项 —— 现在都收进这里，
      页脚那两个按钮和齿轮那一项一起删掉，不留两处入口。
      「外观主题」是这一轮新加的：齿轮只负责明暗三档（浅 / 深 / 跟随），
-     miao / mac 两套完整风格与整站字号都收在这一栏里。 */
+     miao / mac 两套完整风格、语言、字体与整站字号都收在这一栏里。 */
   var SET_SECTIONS = [
-    { k: "appearance", nm: "外观主题" },
-    { k: "notice", nm: "公告" },
-    { k: "sponsor", nm: "赞助" },
-    { k: "github", nm: "开源仓库" },
-    { k: "join", nm: "加入我们" },
-    { k: "record", nm: "学习记录" },
-    { k: "advice", nm: "建议" }
+    { k: "appearance", nm: "sec.appearance" },
+    { k: "notice", nm: "sec.notice" },
+    { k: "sponsor", nm: "sec.sponsor" },
+    { k: "github", nm: "sec.github" },
+    { k: "join", nm: "sec.join" },
+    { k: "record", nm: "sec.record" },
+    { k: "advice", nm: "sec.advice" }
   ];
   var SET_POP = null, SET_KEY = "notice";
 
@@ -399,7 +570,8 @@
   }
 
   /* 本机存储的键（总表在 data.js 注释里）：导出与导入只认这几个，别的一律不碰 */
-  var SNAPSHOT_KEYS = ["miao_theme", "miao_style", "miao_fs", "miao_progress", "miao_favs", "miao_exam_results", "miao_video_favs"];
+  var SNAPSHOT_KEYS = ["miao_theme", "miao_style", "miao_fs", "miao_lang", "miao_font",
+    "miao_progress", "miao_favs", "miao_video_favs"];
 
   function snapshot() {
     var data = {};
@@ -425,11 +597,15 @@
       try { localStorage.setItem(k, JSON.stringify(obj.data[k])); } catch (e) { /* 配额满了就认了 */ }
     });
     state.theme = store.get("theme", "auto");
-    state.fs = normFs(store.get("fs", 18));
+    state.fs = normFs(store.get("fs", FS_DEFAULT));
     state.style = store.get("style", "miao");
+    state.lang = LANG_OK[store.get("lang", "zh")] ? store.get("lang", "zh") : "zh";
+    state.font = FONT_OK[store.get("font", "system")] ? store.get("font", "system") : "system";
     state.progress = store.get("progress", {});
     state.favs = store.get("favs", []);
     applyTheme();
+    applyLang();                 /* 语言也读回来了：导航、页脚、齿轮菜单一起跟着换 */
+    renderNavRight(); bindDrops(); bindNavSoon();
     return { ok: true, keys: keys };
   }
 
@@ -448,42 +624,89 @@
     return rows;
   }
   function learnTotals() {
-    var rows = learnRows(), chaps = 0, passed = 0;
+    var rows = learnRows(), chaps = 0;
     rows.forEach(function (r) { chaps += r.n; });
-    try {
-      var all = JSON.parse(localStorage.getItem("miao_exam_results") || "{}");
-      Object.keys(all).forEach(function (tid) {
-        Object.keys(all[tid] || {}).forEach(function (cid) { if (all[tid][cid] && all[tid][cid].passed) passed++; });
-      });
-    } catch (e) { passed = 0; }
     return {
       tuts: rows.length, chaps: chaps, favs: (store.get("favs", []) || []).length,
-      exams: passed, vfavs: (API.videoFavs ? API.videoFavs() : []).length, keys: SNAPSHOT_KEYS.length
+      vfavs: (API.videoFavs ? API.videoFavs() : []).length, keys: SNAPSHOT_KEYS.length
     };
+  }
+
+  /* 语言 / 字体在面板上各占一行：左边名字，右边一个原生下拉列表（见 selectHtml）。
+     以前是「点开弹一层独立 UI」，第十轮改成下拉列表了。 */
+  function langName(k) {
+    for (var i = 0; i < LANGS.length; i++) if (LANGS[i].k === k) return LANGS[i].nm;
+    return LANGS[0].nm;
+  }
+  function fontName(k) {
+    var ix = LANG_IX[state.lang];
+    for (var i = 0; i < FONTS.length; i++) if (FONTS[i].k === k) return FONTS[i].nm[ix];
+    return FONTS[0].nm[ix];
+  }
+
+  /* 语言 / 字体改成**原生下拉列表**（2026-12-12 第十轮）：一行一个 <select>，
+     展开是浏览器自己的列表，不再是居中弹出来的那一层。
+     选项文字仍是各自的语言（English / 한국어 / 日本語）、各自的字体（宋体就用宋体排），
+     所以 option 上带 lang / data-font，样式表里也有对应的 font-family。 */
+  function selectHtml(id, opts, cur, kind, label) {
+    return '<span class="set-select-wrap">' +
+      '<select class="set-select" id="' + id + '" aria-label="' + esc(label) + '"' +
+      (kind === "font" ? ' data-font="' + cur + '"' : "") + ">" +
+      opts.map(function (o) {
+        return '<option value="' + o.v + '"' + (o.tag ? ' lang="' + o.tag + '"' : "") +
+          (kind === "font" ? ' data-font="' + o.v + '"' : "") +
+          (o.v === cur ? " selected" : "") + ">" + esc(o.nm) + "</option>";
+      }).join("") + "</select></span>";
+  }
+
+  /* 字号就是一个能填数字的方框：不带上下箭头（参考里也只能填），
+     px 写在右边、弱色。原生转轮一律藏掉，免得深色下露出两条黑箭头。 */
+  function fsBox(id) {
+    return '<input class="fs-num" id="' + id + '" type="number" inputmode="numeric" step="1" min="' + FS_MIN +
+      '" max="' + FS_MAX + '" value="' + state.fs + '" aria-label="' + T("set.fs") + '">';
   }
 
   /* 每一栏就三段：标题、要写的字、能点的动作。
      他这一轮点掉的：公告不要再套一层卡片、复制地址那种按钮全删、每栏底下那些小字说明一律不要。 */
   function setBodyHtml(k) {
     if (k === "appearance") {
-      /* 两种整套风格：miao = 原版；mac = 这一轮新加的苹果风。齿轮只管明暗三档。 */
-      function skinCard(key, name, desc) {
-        return '<button type="button" class="skin-opt" data-skin="' + key + '" aria-pressed="false">' +
+      /* 两项一行一个下拉（语言 / 字体），再加页面风格三张卡与整体字号方框。 */
+      function skinCard(key, name, desc, soon) {
+        return '<button type="button" class="skin-opt' + (soon ? " soon" : "") + '" data-skin="' + key +
+          '" aria-pressed="false"' + (soon ? ' aria-disabled="true"' : "") + ">" +
           '<span class="skin-swatch ' + key + '" aria-hidden="true"><i></i><i></i><i></i></span>' +
-          '<span class="skin-copy"><b>' + name + "</b><span>" + desc + "</span></span></button>";
+          '<span class="skin-copy"><b>' + name + "</b><span>" + desc + "</span>" +
+          (soon ? '<em class="skin-soon">' + T("skin.soon") + "</em>" : "") +
+          "</span></button>";
       }
       return '<div class="set-group">' +
-        '<div class="set-label">页面风格</div>' +
-        '<div class="skin-grid" id="setSkin">' +
-        skinCard("miao", "朴素", "低消耗") +
-        skinCard("mac", "精致", "中消耗") +
+        '<div class="set-rows">' +
+        '<div class="set-row">' +
+        '<span class="set-row-k">' + T("set.lang") + "</span>" +
+        '<span class="set-row-v">' + selectHtml("setLangSel",
+          LANGS.map(function (l) { return { v: l.k, nm: l.nm, tag: l.tag }; }),
+          state.lang, "lang", T("set.lang")) + "</span></div>" +
+        '<div class="set-row">' +
+        '<span class="set-row-k">' + T("set.font") + "</span>" +
+        '<span class="set-row-v">' + selectHtml("setFontSel",
+          FONTS.map(function (f) { return { v: f.k, nm: f.nm[LANG_IX[state.lang]] }; }),
+          state.font, "font", T("set.font")) + "</span></div>" +
         "</div>" +
         "</div>" +
         '<div class="set-group">' +
-        '<div class="set-label">整体字号</div>' +
-        '<div class="fs-row"><input class="fs-range" id="setFsRange" type="range" min="' + FS_MIN +
-        '" max="' + FS_MAX + '" step="1" value="' + state.fs + '" aria-label="整体字号"><b id="setFsNow">' +
-        state.fs + "px</b></div>" +
+        '<div class="set-label">' + T("set.style") + "</div>" +
+        '<div class="skin-grid" id="setSkin">' +
+        skinCard("perf", T("skin.perf"), T("skin.perf.d"), true) +
+        skinCard("miao", T("skin.miao"), T("skin.miao.d")) +
+        skinCard("mac", T("skin.mac"), T("skin.mac.d")) +
+        "</div>" +
+        "</div>" +
+        '<div class="set-group">' +
+        '<div class="set-rows">' +
+        '<div class="set-row">' +
+        '<span class="set-row-k">' + T("set.fs") + "</span>" +
+        '<span class="set-row-v">' + fsBox("setFsNum") + '<span class="fs-unit">px</span></span>' +
+        "</div></div>" +
         "</div>";
     }
     if (k === "notice") {
@@ -491,55 +714,73 @@
       return list.length ? list.map(function (a) {
         /* 标题占一行，正文另起一行 —— 不要「喵站公告 你好这里是…」挤在同一行 */
         return '<p class="set-p"><b class="set-note-t">' + esc(a.title) + "</b>" + esc(a.body) + "</p>";
-      }).join("") : '<p class="set-p">暂无公告。</p>';
+      }).join("") : '<p class="set-p">' + T("notice.empty") + "</p>";
     }
     if (k === "sponsor") {
       /* 懒加载：这张收款码只有点开「赞助」这一栏才会被创建，平时零请求 */
-      return '<p class="set-p">所有内容永久免费、不用注册。觉得帮上你了，扫码请我喝杯奶茶喵～</p>' +
+      return '<p class="set-p">' + T("sponsor.p") + "</p>" +
         '<div class="sponsor-qr"><img src="' + url("assets/img/donate-qr.png") + '" alt="微信收款码"></div>';
     }
     if (k === "github") {
       var g = siteField("github", {});
-      if (!g.url) return "<p class=\"set-p\">仓库地址还没登记，改 site.js 里的 github.url。</p>";
-      return '<p class="set-p">站点源码与全部教程都在这一个仓库里。</p>' +
+      if (!g.url) return '<p class="set-p">' + T("github.none") + "</p>";
+      return '<p class="set-p">' + T("github.p") + "</p>" +
         '<div class="set-line"><a class="set-code" href="' + esc(g.url) + '" target="_blank" rel="noopener noreferrer">' +
         esc(g.repo) + "</a></div>" +
-        '<div class="set-ops"><a class="btn btn-soft btn-sm" href="' + esc(g.url) + '/stargazers" target="_blank" rel="noopener noreferrer">给个星标</a></div>';
+        '<div class="set-ops"><a class="btn btn-soft btn-sm" href="' + esc(g.url) + '/stargazers" target="_blank" rel="noopener noreferrer">' +
+        T("github.star") + "</a></div>";
     }
     if (k === "join") {
       var m = contactMail();
-      return '<p class="set-p">想投稿教程、纠错或者当老师，写信给我。</p>' +
+      return '<p class="set-p">' + T("join.p") + "</p>" +
         '<div class="mail-line"><b>' + esc(m) + '</b>' +
-        '<a class="btn btn-primary btn-sm" href="mailto:' + esc(m) + '">发邮件</a></div>';
+        '<a class="btn btn-primary btn-sm" href="mailto:' + esc(m) + '">' + T("mail.send") + "</a></div>";
     }
     if (k === "record") {
-      var t = learnTotals(), rows = learnRows();
-      return "<p class=\"set-p\">学过 <b>" + t.chaps + "</b> 章（" + t.tuts + " 门课），收藏 <b>" +
-        t.favs + "</b> 门教程，考过 <b>" + t.exams + "</b> 场，收藏 <b>" + t.vfavs + "</b> 条视频。</p>" +
+      var tot = learnTotals(), rows = learnRows();
+      return '<p class="set-p">' + T("rec.sum", { c: tot.chaps, t: tot.tuts, f: tot.favs, v: tot.vfavs }) + "</p>" +
         (rows.length ? '<ul class="set-list">' + rows.map(function (r) {
-          return "<li><span>" + esc(r.title) + "</span><b>" + r.n + (r.all ? " / " + r.all : "") + " 章</b></li>";
+          return "<li><span>" + esc(r.title) + "</span><b>" +
+            (r.all ? T("rec.row", { n: r.n, all: r.all }) : T("rec.row2", { n: r.n })) + "</b></li>";
         }).join("") + "</ul>"
-          : '<p class="set-p">还没有学过任何一课。点开任意一章读完，这里就会记上。</p>') +
-        '<div class="set-ops"><button class="btn btn-primary btn-sm" id="setExport" type="button">导出进度</button>' +
-        '<label class="btn btn-ghost btn-sm" for="setImport">导入进度</label>' +
+          : '<p class="set-p">' + T("rec.empty") + "</p>") +
+        '<div class="set-ops"><button class="btn btn-primary btn-sm" id="setExport" type="button">' + T("rec.export") + "</button>" +
+        '<label class="btn btn-ghost btn-sm" for="setImport">' + T("rec.import") + "</label>" +
         '<input type="file" id="setImport" accept="application/json,.json"></div>' +
         '<textarea class="input set-json hidden" id="setJson" rows="6" spellcheck="false" aria-label="进度 JSON"></textarea>';
     }
     var m2 = contactMail();
-    return '<p class="set-p">投稿请通过电子邮箱联系我们</p>' +
+    return '<p class="set-p">' + T("advice.p") + "</p>" +
       '<div class="set-mail"><a href="mailto:' + esc(m2) + '">' + esc(m2) + "</a></div>";
   }
 
   function setBodyBind(k, box) {
     if (k === "appearance") {
+      /* 下拉列表：change 就生效，不刷新页面。
+         换语言要把整块面板重画（七栏名字、标题、关闭钮全得跟着换）；
+         换字体只动 <html data-font>，把下拉自己的字栈也换掉就够，不重画。 */
+      var lsel = $("#setLangSel", box);
+      if (lsel) lsel.onchange = function () {
+        var v = lsel.value;
+        setLang(v);
+        toast(T("toast.lang") + "：" + langName(v));
+        if (SET_POP) openSettings(SET_KEY);
+      };
+      var fsel = $("#setFontSel", box);
+      if (fsel) fsel.onchange = function () {
+        var v = fsel.value;
+        setFont(v);
+        fsel.setAttribute("data-font", FONT_OK[v] ? v : "system");
+        toast(T("toast.font") + "：" + fontName(v));
+      };
       $all(".skin-opt", box).forEach(function (b) {
         b.onclick = function () {
+          if (b.classList.contains("soon")) { toast(T("skin.soon.msg")); return; }
           setStyle(b.dataset.skin);
-          toast("页面风格：" + b.querySelector("b").textContent);
+          toast(T("toast.style") + "：" + b.querySelector("b").textContent);
         };
       });
-      var fr = $("#setFsRange", box);
-      if (fr) fr.oninput = function () { setFs(fr.value); };
+      bindFsNum($("#setFsNum", box));
       applyTheme();
       return;
     }
@@ -591,16 +832,21 @@
   function openSettings(key) {
     SET_KEY = key || "notice";
     closeSettings();
+    /* 正在淡出的旧面板直接摘掉：否则这 170ms 里 DOM 里有两份 set-pop，
+       查询与点击都会先碰到旧的那一份（换语言 / 换字体时会重画面板，就是这条路径）。 */
+    $all(".mask").forEach(function (m) {
+      if (m.querySelector(".set-pop")) m.remove();
+    });
     var mask = document.createElement("div");
     mask.className = "mask";
     mask.innerHTML =
       '<div class="card set-pop">' +
-      '<div class="set-head"><h3>通用设置</h3>' +
-      '<button class="btn btn-ghost btn-sm" id="setClose" type="button">关闭</button></div>' +
+      '<div class="set-head"><h3>' + T("set.general") + "</h3>" +
+      '<button class="btn btn-ghost btn-sm" id="setClose" type="button">' + T("set.close") + "</button></div>" +
       '<div class="set-wrap">' +
       '<div class="set-nav">' + SET_SECTIONS.map(function (s) {
         return '<button class="set-nav-item' + (s.k === SET_KEY ? " on" : "") + '" type="button" data-k="' + s.k +
-          '">' + s.nm + "</button>";
+          '">' + T(s.nm) + "</button>";
       }).join("") + "</div>" +
       '<div class="set-body" id="setBody"></div>' +
       "</div></div>";
@@ -618,11 +864,17 @@
     renderSetBody(SET_KEY);
   }
   function closeSettings() {
-    if (SET_POP) { SET_POP.remove(); SET_POP = null; }
+    if (!SET_POP) return;
+    var node = SET_POP;
+    SET_POP = null;                    /* 先摘引用：淡出这 170ms 里再开一次也不会开到旧壳上 */
+    node.classList.add("closing");
+    setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 170);
   }
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && SET_POP) closeSettings();
+    if (e.key !== "Escape") return;
+    if (SET_POP) closeSettings();
   });
+
   /* 路由一跳就把面板收掉：进度、收藏都在变，留着对着旧数字没意义 */
   window.MIAO_CLOSE_SETTINGS = closeSettings;
 
@@ -1098,7 +1350,9 @@
 
   function blockHtml(b, i) {
     if (b.t === "p") return "<p>" + inlineHtml(b.text) + "</p>";
-    if (b.t === "h2") return '<h2 id="h2-' + i + '">' + esc(b.text) + "</h2>";
+    if (/^h[2-6]$/.test(b.t)) {
+      return "<" + b.t + ' id="h2-' + i + '">' + esc(b.text) + "</" + b.t + ">";
+    }
     if (b.t === "tip") return '<div class="tip-box' + tipCls(b) + '">' + inlineHtml(b.text) + "</div>";
     if (b.t === "ul") return "<ul>" + b.items.map(function (x) { return "<li>" + inlineHtml(x) + "</li>"; }).join("") + "</ul>";
     if (b.t === "ol") return "<ol>" + b.items.map(function (x) { return "<li>" + inlineHtml(x) + "</li>"; }).join("") + "</ol>";
@@ -1212,8 +1466,15 @@
         blocks.push({ t: "svg", code: svg.join("\n") });
         continue;
       }
+      /* 标题按 # 的个数分级：# 和 ## 都算 h2（章节里一级标题已由页面标题占着），
+         ### → h3、#### → h4、##### → h5、###### → h6 —— 原先一律压成 h2，
+         几级标题在正文里长得一模一样，就是「没有正常渲染」的那条。 */
       var h = /^\s*(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
-      if (h) { blocks.push({ t: "h2", text: h[2] }); i++; continue; }
+      if (h) {
+        var lv = Math.max(2, h[1].length);
+        blocks.push({ t: "h" + lv, text: h[2] });
+        i++; continue;
+      }
       if (/^\s*([-*+]|\d+\.)\s+/.test(line)) {
         var ordered = /^\s*\d+\.\s+/.test(line), items = [];
         while (i < lines.length && /^\s*([-*+]|\d+\.)\s+/.test(lines[i])) {
@@ -1535,28 +1796,28 @@
           return '<div class="cat-row"><span class="cat-big">' + esc(big) + "</span>" +
             subs.map(function (c) { return chipLink(c, "cat", c); }).join("") + "</div>";
         }).join("");
-    var catOpen = store.get("catOpen", true);
+    var catOpen = store.get("catOpen", false);
     /* 首页分类栏里不摆「视频」：视频页自己有一栏同款分类，两边共用 site.js 那张表就够，
        在「全部」右边挂一颗跳别处的 chip 会让这排筛法看起来像混进了非分类项。 */
     var catChips = '<div class="cat-group">' +
-      '<div class="cat-head">' + chipLink("全部", "cat", "") +
+      '<div class="cat-head">' + chipLink(T("list.all"), "cat", "") +
       '<span class="cat-toggle" id="catToggle" role="button" tabindex="0" aria-expanded="' + (catOpen ? "true" : "false") + '">' +
-      (catOpen ? "收起分类" : "展开分类") + "</span></div>" +
+      (catOpen ? T("list.collapse") : T("list.expand")) + "</span></div>" +
       '<div class="cat-body' + (catOpen ? "" : " hidden") + '" id="catBody">' + catBody + "</div></div>";
     var diffChips = chipLink("全部难度", "diff", "") + ["入门", "掌握", "精通"].map(function (d) { return chipLink(d, "diff", d); }).join("");
     app.innerHTML =
       '<div class="container">' +
-      '<h1 class="page-title">首页</h1>' +
+      '<h1 class="page-title">' + T("home.title") + '</h1>' +
       '<div class="filter-bar">' + catChips + "</div>" +
       '<div class="filter-bar" style="margin-top:-6px">' + diffChips + "</div>" +
       '<div id="tutList">' + (list.length ? '<div class="grid">' + list.map(tutCard).join("") + "</div>"
-        : '<div class="empty">该分类下暂无教程</div>') + "</div>" +
+        : '<div class="empty">' + T("list.empty") + "</div>") + "</div>" +
       "</div>";
     var catTg = $("#catToggle");
     if (catTg) catTg.onclick = function () {
       var body = $("#catBody");
       var nowOpen = body.classList.toggle("hidden") === false;
-      catTg.textContent = nowOpen ? "收起分类" : "展开分类";
+      catTg.textContent = nowOpen ? T("list.collapse") : T("list.expand");
       catTg.setAttribute("aria-expanded", nowOpen ? "true" : "false");
       store.set("catOpen", nowOpen);
     };
@@ -1568,7 +1829,7 @@
     if (!wrap) return false;
     var list = tutListFor(params);
     wrap.innerHTML = list.length ? '<div class="grid">' + list.map(tutCard).join("") + "</div>"
-      : '<div class="empty">该分类下暂无教程</div>';
+      : '<div class="empty">' + T("list.empty") + "</div>";
     var curCat = params.cat || "", curDiff = params.diff || "";
     $all(".filter-bar .chip[data-fkey]").forEach(function (a) {
       var k = a.dataset.fkey, v = a.dataset.fval || "";
@@ -1691,7 +1952,9 @@
     }).join("");
 
     var outline = [];
-    blocks.forEach(function (b, i) { if (b.t === "h2") outline.push('<a data-h="h2-' + i + '">' + esc(b.text) + "</a>"); });
+    blocks.forEach(function (b, i) {
+      if (/^h[23]$/.test(b.t)) outline.push('<a data-h="h2-' + i + '">' + esc(b.text) + "</a>");
+    });
 
     var moreHtml = (win && win.hasMore)
       ? '<div style="text-align:center;padding:18px"><button class="btn btn-soft" id="loadMore">继续加载（已读约 ' + fmtStat(win.nextOffset) + " / 共 " + fmtStat(win.totalChars) + " 字）</button></div>"
@@ -1872,7 +2135,7 @@
   }
   function sameSection(href) {
     var a = sectionOf(href), b = sectionOf(location.hash);
-    if (a === b && (a === "read" || a === "video" || a === "exams")) return true;
+    if (a === b && (a === "read" || a === "video" || a === "bank")) return true;
     return b === "tutorial" && a === "read";       /* 详情页左目录 → 正文 */
   }
   function viewDone() {
@@ -1940,7 +2203,7 @@
     if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
     if (!a.closest(".rt-item, .pn-item, .v-ep, .v-card, .algo-line-title, .chap-item, .tut-hero .btn")) return;
     var href = a.getAttribute("href");
-    if (!/^#\/(read|video|exams)(\/|\?|$)/.test(href)) return;
+    if (!/^#\/(read|video|bank)(\/|\?|$)/.test(href)) return;
     if (href === location.hash) { ev.preventDefault(); return; }   /* 当前这一条：不重画 */
     if (!sameSection(href)) return;                                 /* 跨板块仍走原来的页面转场 */
     ev.preventDefault();
@@ -1949,6 +2212,8 @@
 
   async function router() {
     var r = parseHash(), s = r.seg;
+    /* 「考试」页已下线：老书签 / 老链接一律送到题库 */
+    if (s[0] === "exams") { location.hash = "#/bank"; viewDone(); return; }
     closeSettings();          /* 换页就把通用设置收掉：里面那张学习记录是按当时那份数据画的 */
     /* 语言菜单可能被临时挂到 body 上（避免被代码栏裁切）；换页时把遗留的那份清掉 */
     Array.prototype.forEach.call(document.querySelectorAll("body > .algo-lang-menu"), function (m) { m.remove(); });
@@ -1958,39 +2223,35 @@
     });
     if (window.MIAO_CLOSE_FOOT) window.MIAO_CLOSE_FOOT();   /* 页脚那两个弹层同理，换页就收掉 */
     /* 导航高亮：只有视频与考试这两个真页面参与；首页那颗永远不亮（它一匹配就全站都亮了） */
-    var navOn = s[0] === "exams" ? "#/exams" : s[0] === "video" ? "#/video" : "";
+    var navOn = s[0] === "bank" ? "#/bank" : s[0] === "video" ? "#/video" : "";
     $all(".nav-links a").forEach(function (a) {
       a.classList.toggle("on", !!navOn && a.getAttribute("href") === navOn);
     });
     /* 读者一动（换页、进考场、回首页），正在跑的预取立刻让路 —— 补齐别的分片永远不是当前的事 */
     if (API.stopPrefetch) API.stopPrefetch();
-    /* 考场是整屏界面：站点导航条与页脚让位（否则 sticky 的导航条会盖住标题栏的运行/交卷） */
-    document.body.classList.toggle("exam-mode", s[0] === "exam");
-    /* 算法题库的做题页也收起页脚，但不收导航条 —— 它照力扣那样把「回列表」留在地址栏下面 */
-    document.body.classList.toggle("algo-mode", s[0] === "exams" && !!s[1]);
+    /* 算法题库的做题页收起页脚，但不收导航条 —— 它照力扣那样把「回列表」留在地址栏下面 */
+    document.body.classList.toggle("algo-mode", s[0] === "bank" && !!s[1]);
     if (!BE.ready && !BE.error) await BE.boot();
     /* 列表页只改下面的列表：分类 / 难度 / 视频 / 题库筛选都不重画上面的标题和筛选栏 */
     if ((s.length === 0 || s[0] === "category") && $("#tutList") && partialCategory(r.params)) return;
     if (s[0] === "video" && !s[1] && $("#vList") && window.MIAO_VIDEO_UI && window.MIAO_VIDEO_UI.partial) {
       if (window.MIAO_VIDEO_UI.partial(r.params)) return;
     }
-    if (s[0] === "exams" && !s[1] && $("#algoList") && window.MIAO_ALGO_UI && window.MIAO_ALGO_UI.partial) {
-      if (window.MIAO_ALGO_UI.partial(r.params)) return;
-    }
     if (BE.error && s[0] !== "login") { beOffline(); viewDone(); return; }
     /* 正文与考场脚本都是点开才拉的：先给一句到位的等待提示，别让人对着不动的旧页面猜 */
     var wantId = s[1];
-    var needFetch = (s[0] === "tutorial" || s[0] === "read" || s[0] === "exam") &&
+    var needFetch = (s[0] === "tutorial" || s[0] === "read") &&
       wantId && !API.bodyReady(wantId, s[2] || "");
-    /* 算法题库：列表页没有 wantId，所以单独算一条；只有做题页才要沙箱与编辑器 */
-    var needAlgo = s[0] === "exams" && (!algoUi() || (!!s[1] && !algoEngine()));
+    /* 大题库：目录 + 界面是一份，做题页再要沙箱与编辑器；两者只要缺一项就先摆加载提示 */
+    var needBank = s[0] === "bank" &&
+      (!(window.MIAO_BANK && window.MIAO_BANK_UI) || (!!s[1] && !algoEngine()));
     /* 视频那两份脚本（清单 + 界面）也在首屏之外，第一次进视频页同样先说一句 */
     var needVideo = s[0] === "video" && !videoUi();
-    if (needFetch || needAlgo || needVideo) {
+    if (needFetch || needBank || needVideo) {
       app.innerHTML = '<div class="container"><div class="empty">' +
         (s[0] === "tutorial" ? "正在取这本教程的目录…"
           : s[0] === "video" ? "正在取视频清单…"
-            : s[0] === "exams" ? "正在取算法题库…" : "正在取这一课的正文…") + "</div></div>";
+            : s[0] === "bank" ? "正在取题库…" : "正在取这一课的正文…") + "</div></div>";
     }
     try {
       if (s[0] === "tutorial" && s[1]) {
@@ -1999,12 +2260,10 @@
         await BE.ensureTutorial(s[1]);
         try { await BE.loadChapter(s[1], s[2]); }       // 游客也可读；这一条只拉骨架 + 这一章的分片
         catch (e) { toast(e.message || "本章加载失败"); }
-      } else if (s[0] === "exam" && s[1] && s[2]) {
-        await BE.ensureTutorial(s[1]);                  // 考试要考哪一课，得先有章节目录
-        await API.get("/api/exams/" + encodeURIComponent(s[1]) + "/" + encodeURIComponent(s[2]));
-      }                                                       // 题包与考场界面（Python 还带沙箱）都在这一条里拉
-      else if (s[0] === "exams") {
-        await API.ensureAlgoBank(!!s[1]);               // 列表：题面 + 界面；做题页：再把沙箱与编辑器拉进来
+      } else if (s[0] === "bank") {
+        /* 列表页只要目录 + 界面；做题页再把这道题所属的分片拉下来 */
+        await API.ensureBank(!!s[1]);
+        if (s[1]) await API.ensureBankProblem(decodeURIComponent(s[1]));
       }
       else if (s[0] === "video") {
         await API.ensureVideos();                       // 数据在前、界面在后；拉成功之前 MIAO_VIDEO_UI 不存在
@@ -2022,19 +2281,14 @@
         /* 这一章已经落在页面上了：人若没别的事，空了再把这本教程其余的分片补齐 */
         if (API.prefetchCourse) API.prefetchCourse(s[1], s[2]);
       }
-    else if (s[0] === "exam" && s[1] && s[2]) {
-      var UI = examUi();                            /* 考场脚本此刻才在 window 上 */
-      if (!UI) { v404(); viewDone(); return; }
-      UI.onPassed = markExamPassed;
-      UI.vExam(app, { id: s[1], cid: s[2] });
-      viewDone();
-      return;                                      /* 考试是整屏界面，不再滚回页首 */
-    }
-    else if (s[0] === "exams") {
-      var AUI = algoUi();                           /* 算法题库界面同样按需注入 */
-      if (!AUI) { v404(); viewDone(); return; }
-      if (s[1]) AUI.vProblem(app, decodeURIComponent(s[1]));
-      else AUI.vList(app, r.params);
+    else if (s[0] === "bank") {
+      var BUI = window.MIAO_BANK_UI;                /* 题库界面脚本进 #/bank 才注入 */
+      if (!BUI) { v404(); viewDone(); return; }
+      if (s[1]) {
+        var BAUI = algoUi();
+        if (!BAUI) { v404(); viewDone(); return; }
+        BAUI.vProblem(app, decodeURIComponent(s[1]), { base: "#/bank" });
+      } else BUI.vList(app, r.params);
       viewDone();
       return;
     }
@@ -2052,33 +2306,14 @@
   }
 
   /* ---------------- 启动 ---------------- */
-  /* 考试通过后：打完成标记 + 把成绩记进本地与云端（游客只记本地） */
-  function markExamPassed(tid, cid, res) {
-    var arr = state.progress[tid] || (state.progress[tid] = []);
-    if (arr.indexOf(cid) < 0) arr.push(cid);
-    var t = tut(tid);
-    if (t) {
-      t.examPassed = (t.examPassed || []).concat([cid]);
-      t.examResults = t.examResults || {};
-      t.examResults[cid] = { best: res.score };
-      if (t.chapters && t.chapters.every(function (x) { return state.progress[tid].indexOf(x.id) >= 0; })) {
-        toast("恭喜！已学完整本「" + t.title + "」");
-      } else toast("考试通过：" + res.score + " 分，这一课已标记完成");
-    }
-    save();
-    /* 成绩落在本机（localStorage）；换设备或清缓存会丢，这是纯静态站的代价 */
-    API.post("/api/exams/" + encodeURIComponent(tid) + "/" + encodeURIComponent(cid) + "/result",
-      { score: res.score, passed: !!res.passed })
-      .catch(function (e) { toast(e.message || "成绩没记上，回课文再交一次卷"); });
-  }
-
+  /* 课末考试的 onPassed 回调随考场界面一起删了；完成标记现在只由阅读页的「完成！」写。 */
   function init() {
     app = $("#app");
     startRevealWatch();
     document.addEventListener("click", onRouteClick);
     window.MIAO_ROUTE_CROSSFADE = routeCrossfade;
     window.MIAO_NAV = function (h) { location.hash = h; };
-    /* 考场界面（exam-ui.js）是进考场才注入的，onPassed 在路由里每次现挂 */
+    applyLang();                 /* 静态骨架按存下来的语言先写一遍，导航再按同一份文案生成 */
     renderNavRight();
     bindNavSoon();
     applyTheme();
