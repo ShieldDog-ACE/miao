@@ -207,16 +207,18 @@ async function syncRepo(repo, files, root, opts) {
     uploads.push(e);
   }
   const keep = new Set(opts.keep || []);
-  let deleted = 0;
+  const deletedPaths = [];
   for (const p of remote.keys()) {
     if (desired.has(p) || keep.has(p)) continue;
     entries.push({ path: p, mode: "100644", type: "blob", sha: null });
-    deleted++;
+    deletedPaths.push(p);
   }
+  const deleted = deletedPaths.length;
+  const changedPaths = uploads.map(function (e) { return e.path; });
   log("  远端 " + remote.size + " 个文件 → 本地 " + desired.size + " 个 ｜ 新增/修改 " + uploads.length +
     " ｜ 删除 " + deleted + " ｜ 不变 " + (desired.size - uploads.length));
-  if (!entries.length) return { changed: false, sha: head.sha, head: head.sha };
-  if (opts.dryRun) return { changed: true, dryRun: true, added: uploads.length, deleted: deleted, head: head.sha };
+  if (!entries.length) return { changed: false, sha: head.sha, head: head.sha, changedPaths: [], deletedPaths: [] };
+  if (opts.dryRun) return { changed: true, dryRun: true, added: uploads.length, deleted: deleted, head: head.sha, changedPaths: changedPaths, deletedPaths: deletedPaths };
 
   const progress = loadProgress(repo);
   let done = 0;
@@ -243,7 +245,7 @@ async function syncRepo(repo, files, root, opts) {
   await api("PATCH", "/repos/" + repo + "/git/refs/heads/main", { sha: commit.sha, force: false });
   clearProgress(repo);
   log("  ✔ " + repo + " main → " + commit.sha.slice(0, 7));
-  return { changed: true, sha: commit.sha, head: head.sha };
+  return { changed: true, sha: commit.sha, head: head.sha, changedPaths: changedPaths, deletedPaths: deletedPaths };
 }
 
 /* ---------------- 线上核对 ---------------- */
@@ -261,16 +263,41 @@ async function fetchLive(p) {
   }
   throw new Error("线上请求失败（" + LIVE + p + "）：" + (lastErr && lastErr.message || ""));
 }
-async function waitPages(targetSha) {
-  let last = null;
-  for (let i = 0; i < 45; i++) {
-    try { last = await api("GET", "/repos/" + HOST_REPO + "/pages/builds/latest"); } catch (e) { last = null; }
-    if (last && last.status === "built" && (!targetSha || last.commit === targetSha)) return last;
-    await sleep(6000);
-  }
-  return last;
+async function pagesLatest() {
+  try { return await api("GET", "/repos/" + HOST_REPO + "/pages/builds/latest"); }
+  catch (e) { return null; }
 }
-async function verifyLive() {
+
+/* 确认「线上构建的就是当前托管内容」：已经是最新就秒过；否则等它构建，必要时主动触发一次重建 */
+async function ensurePagesBuilt(hostHeadSha) {
+  let build = await pagesLatest();
+  if (build && build.status === "built" && build.commit === hostHeadSha) {
+    log("  Pages 已是最新构建（commit " + String(build.commit).slice(0, 7) + "），无需重建");
+    return build;
+  }
+  if (build && build.status === "building") {
+    log("  Pages 正在构建（commit " + String(build.commit).slice(0, 7) + "），等它完成…");
+  } else {
+    log("  线上构建不是当前托管内容（最新构建 commit " +
+      String(build && build.commit || "?").slice(0, 7) + "，当前 " + hostHeadSha.slice(0, 7) + "）：主动请求一次 Pages 重建");
+    try {
+      await api("POST", "/repos/" + HOST_REPO + "/pages/builds", {});
+      log("  已提交重建请求");
+    } catch (e) {
+      log("  触发重建失败（token 可能没有 Pages 写权限）：" + String(e.message).split("\n")[0] + "；继续等自动构建");
+    }
+  }
+  for (let i = 0; i < 50; i++) {
+    await sleep(6000);
+    build = await pagesLatest();
+    if (build && build.status === "built" && build.commit === hostHeadSha) {
+      log("  Pages 构建完成（commit " + String(build.commit).slice(0, 7) + "）");
+      return build;
+    }
+  }
+  return build;
+}
+async function verifyLive(changedPaths) {
   const localSw = safeRead(path.join(FRONT, "sw.js"));
   const localVer = (/var VERSION = "([^"]+)"/.exec(localSw) || [])[1];
   const localIdx = safeRead(path.join(FRONT, "assets/data/bank/index.js"));
@@ -292,7 +319,22 @@ async function verifyLive() {
     shardOk = shard.status === 200 && md5(shard.buf) === md5(localShard);
     log("  shard-000 线上 HTTP " + shard.status + " ｜ md5 " + (shardOk ? "一致" : "不一致") + "（" + md5(shard.buf).slice(0, 8) + "）");
   }
-  const ok = home.status === 200 && onlineVer === localVer && onlineCount === localCount && shardOk;
+  /* 本次变更过的站点文件逐个对 md5（最多 20 个；mp4 / mp3 这类大文件只当存在，不下整包） */
+  const MEDIA = /\.(mp4|webm|ogv|ogg|mp3|wav|m4a|aac|flac|zip|gz)$/i;
+  const checkList = (changedPaths || []).filter(function (p) { return /^(assets\/|index\.html$|sw\.js$)/.test(p); }).slice(0, 20);
+  let checkedFiles = 0, mismatch = [];
+  for (const rel of checkList) {
+    const localAbs = path.join(FRONT, rel);
+    if (!fs.existsSync(localAbs) || MEDIA.test(rel)) continue;
+    const local = fs.readFileSync(localAbs);
+    const live = await fetchLive("/" + rel);
+    if (live.status !== 200 || md5(live.buf) !== md5(local)) mismatch.push(rel);
+    checkedFiles++;
+  }
+  if (checkList.length) {
+    log("  本次变更的站点文件核对：" + checkedFiles + " 个" + (mismatch.length ? " ｜ 不一致 " + mismatch.slice(0, 5).join("，") : " ｜ md5 全部一致"));
+  }
+  const ok = home.status === 200 && onlineVer === localVer && onlineCount === localCount && shardOk && mismatch.length === 0;
   if (!ok) throw new Error("线上与本地不一致");
   log("  ✔ 线上与本地一致（" + LIVE + "/）");
 }
@@ -372,28 +414,33 @@ async function main() {
     results.hosting = await syncRepo(HOST_REPO, frontendFiles(), FRONT, {
       message: msg, dryRun: opt.dryRun, keep: KEEP_IN_HOST
     });
-    if (!results.hosting.changed) log("  站点内容没变，跳过提交");
+    if (!results.hosting.changed) log("  托管仓库内容已与本地 dev/frontend 完全一致（不造空提交）");
   } else step("4/6 跳过托管仓库（--skip-hosting）");
 
   if (opt.dryRun) { log("\n（dry-run 结束：没有提交、没有推送）"); return; }
 
-  step("5/6 等 GitHub Pages 构建");
-  const target = results.hosting && results.hosting.changed ? results.hosting.sha : null;
-  const build = await waitPages(target);
+  step("5/6 确认线上构建的就是当前托管内容");
+  const hostHead = results.hosting
+    ? results.hosting.sha
+    : (await getHead(HOST_REPO)).sha;
+  const build = await ensurePagesBuilt(hostHead);
   if (!build) throw new Error("取不到 Pages 构建状态（Pages 没开或 token 权限不足）");
-  log("  最新构建：" + build.status + " ｜ commit " + String(build.commit).slice(0, 7) + " ｜ " + (build.updated_at || ""));
-  if (build.status !== "built") throw new Error("Pages 构建不是 built（" + build.status + "），过几分钟再看：bash publish.sh --verify-only");
-  if (target && build.commit !== target) {
-    log("  注意：最新构建还不是这次的提交（可能还在排队），下面核对以线上实际内容为准");
+  if (build.status !== "built" || build.commit !== hostHead) {
+    throw new Error("线上构建还没追上当前托管内容（构建 " + build.status + " ｜ commit " +
+      String(build.commit).slice(0, 7) + "，期望 " + hostHead.slice(0, 7) + "）。过几分钟再：bash publish.sh --verify-only");
   }
 
-  step("6/6 核对线上");
-  await verifyLive();
+  step("6/6 核对线上内容");
+  await verifyLive(results.hosting ? results.hosting.changedPaths : []);
 
-  log("\n✔ 发布完成");
-  if (results.source && results.source.changed) log("  源仓库       " + "https://github.com/" + SRC_REPO + "/commit/" + results.source.sha);
-  if (results.hosting && results.hosting.changed) log("  托管仓库     " + "https://github.com/" + HOST_REPO + "/commit/" + results.hosting.sha);
-  log("  线上站点     " + LIVE + "/");
+  log("\n✔ 同步完成：仓库与线上托管网站都已是当前最新");
+  log("  源仓库       " + (results.source
+    ? (results.source.changed ? "已更新 → https://github.com/" + SRC_REPO + "/commit/" + results.source.sha : "内容已是最新（无需提交）")
+    : "已跳过"));
+  log("  托管仓库     " + (results.hosting
+    ? (results.hosting.changed ? "已更新 → https://github.com/" + HOST_REPO + "/commit/" + results.hosting.sha : "内容与本地 dev/frontend 一致")
+    : "已跳过"));
+  log("  线上站点     已同步并核对通过 ｜ 构建 commit " + String(build.commit).slice(0, 7) + " ｜ " + LIVE + "/");
   log("  本地 HEAD    " + git(["rev-parse", "--short", "HEAD"]) + "（本地与线上 sha 不同但内容一致：API 发布方式决定）");
 }
 
