@@ -248,8 +248,18 @@ async function syncRepo(repo, files, root, opts) {
 
 /* ---------------- 线上核对 ---------------- */
 async function fetchLive(p) {
-  const r = await fetch(LIVE + p + "?t=" + Date.now(), { headers: { "User-Agent": "miao-sync" } });
-  return { status: r.status, buf: Buffer.from(await r.arrayBuffer()) };
+  /* 线上站点偶尔网络抖动（TLS / 连接被掐），重试几次再算失败 */
+  let lastErr = null;
+  for (let i = 0; i < 4; i++) {
+    try {
+      const r = await fetch(LIVE + p + "?t=" + Date.now(), { headers: { "User-Agent": "miao-sync" } });
+      return { status: r.status, buf: Buffer.from(await r.arrayBuffer()) };
+    } catch (e) {
+      lastErr = e;
+      await sleep(1500 * (i + 1));
+    }
+  }
+  throw new Error("线上请求失败（" + LIVE + p + "）：" + (lastErr && lastErr.message || ""));
 }
 async function waitPages(targetSha) {
   let last = null;
