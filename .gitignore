@@ -30,3 +30,15 @@ dev/tools/daily/out/
 dev/tools/bank/.tmp/
 dev/tools/bank/_quarantine/
 dev/tools/bank/report.json
+
+# ── 本机发布用的私有文件 / 状态（绝不进仓库）──
+dev/tools/.token
+dev/tools/.sync/
+
+# ── 仓库根上那几份本机测试残留（不是站点内容）──
+book.txt
+demo.txt
+rec.bin
+.-titles.txt
+.screenshots/
+.trae-html-share-packages/

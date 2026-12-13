@@ -198,6 +198,20 @@ node dev/tests/bank-test.js             # 结构闸 + 站内真判分器抽验�
 看 C++ 版并明说），做题页左上多一条「← 返回题库」。运行 / 提交跑全部用例；结果页签超过 30 条时
 只摆失败的那几条，头部写「共 N 条用例 · 通过 M 条」。
 
+## 发布与同步（一条命令）
+
+改完站点后，在仓库根跑：
+
+```bash
+bash publish.sh            # 本地 commit → 推源仓库 → 推托管仓库 → 等 Pages 构建 → 核对线上
+bash publish.sh --test     # 大改之后推荐：先跑全量回归再发
+bash publish.sh --help     # 全部选项
+```
+
+本机到 github.com 的 git https 会 TLS 断连，所以 `dev/tools/sync-publish.js` 走 GitHub Data API
+（按 blob 内容建同内容提交再快进 main），token 只从环境变量 / `dev/tools/.token` / 仓库外
+《注意事项.md》读，绝不写进仓库。完整说明见仓库根《发布同步指南.md》。
+
 ## 判分与存储的实情
 
 - 判分口径：输出比对先折叠空白、去行首行尾、丢尾部空行（多打空格不许判错）；
